@@ -11,9 +11,8 @@ void main() {
     await tester.pumpWidget(const SalvadanaioApp());
     await tester.pumpAndSettle();
 
-    // Crea il primo salvadanaio.
-    await tester.ensureVisible(find.text('Crea salvadanaio'));
-    await tester.tap(find.text('Crea salvadanaio'));
+    // Crea il primo salvadanaio con il pulsante sempre visibile in basso.
+    await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Risparmio');
     await tester.tap(find.text('Crea'));
