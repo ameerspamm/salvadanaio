@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Un singolo movimento del salvadanaio: entrata o uscita.
+/// Un singolo movimento: entrata o uscita, appartenente a un salvadanaio.
 @immutable
 class Movimento {
   const Movimento({
@@ -9,6 +9,7 @@ class Movimento {
     required this.motivo,
     required this.data,
     required this.isEntrata,
+    this.salvadanaioId = '',
   });
 
   final String id;
@@ -20,6 +21,9 @@ class Movimento {
   final DateTime data;
   final bool isEntrata;
 
+  /// Id del salvadanaio a cui appartiene il movimento.
+  final String salvadanaioId;
+
   /// Importo con il segno corretto (+ entrate, - uscite).
   double get importoConSegno => isEntrata ? importo : -importo;
 
@@ -30,6 +34,7 @@ class Movimento {
       'motivo': motivo,
       'data': data.toIso8601String(),
       'isEntrata': isEntrata,
+      'salvadanaioId': salvadanaioId,
     };
   }
 
@@ -40,6 +45,8 @@ class Movimento {
       motivo: json['motivo'] as String,
       data: DateTime.parse(json['data'] as String),
       isEntrata: json['isEntrata'] as bool,
+      // Assente nei dati della versione 1 (migrazione automatica).
+      salvadanaioId: (json['salvadanaioId'] as String?) ?? '',
     );
   }
 }

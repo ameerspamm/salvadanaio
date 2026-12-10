@@ -1,37 +1,50 @@
 # Salvadanaio
 
-App Android in Flutter per tenere traccia di entrate e uscite, con salvataggio
-permanente dei dati sul telefono (`shared_preferences`).
+App Android in Flutter per tenere traccia di entrate e uscite, con **più
+salvadanai** (Risparmio, Telefono, Vacanza…) e una sezione dedicata ai
+**compensi da arbitro**. I dati restano sul telefono (`shared_preferences`).
 
 ## Funzionalità
 
-- **Saldo totale** in alto, con riepilogo di entrate e uscite.
-- Due pulsanti grandi: **Entrata (+)** e **Uscita (−)**.
+- **Più salvadanai**, ognuno con nome, colore e saldo proprio: uno per il
+  risparmio, uno per il telefono, ecc.
+- **Saldo totale** in alto, con riepilogo di entrate e uscite. Quando il saldo
+  è **negativo** la scheda diventa **rossa**.
+- Due pulsanti grandi: **Entrata (+)** e **Uscita (−)**; con più salvadanai
+  l'app chiede su quale registrare il movimento.
 - Schermata di inserimento con:
   - importo numerico (accetta virgola o punto);
-  - motivo selezionabile tra **Paghetta, Regalo, Spesa, Altro** oppure scritto
-    a mano;
+  - motivo selezionabile tra **Paghetta, Stipendio, Regalo, Spesa, Partita,
+    Altro** oppure scritto a mano;
   - data automatica (oggi), modificabile con il calendario.
-- **Lista cronologica** dei movimenti (dal più recente), in **verde** le entrate
-  e in **rosso** le uscite, con motivo, data, importo ed eliminazione
-  (icona cestino o swipe verso sinistra, con conferma).
-- **Salvataggio permanente** su telefono tramite `shared_preferences`
-  (i movimenti sono serializzati in JSON).
+- **Dettaglio salvadanaio** con saldo, pulsanti e lista cronologica dei
+  movimenti (verde le entrate, rosso le uscite). Eliminazione con cestino o
+  swipe, con conferma. Rinomina ed eliminazione del salvadanaio dal menu.
+- **Sezione Arbitro**: elenco delle partite con data, descrizione e compenso.
+  Ogni partita può essere segnata come **ricevuta** o **da ricevere**; in alto
+  i totali di compensi, ricevuti e ancora da ricevere, con filtri dedicati.
+  Tocca una partita per modificarla, scorri per eliminarla.
+- **Migrazione automatica** dei movimenti della versione 1 in un salvadanaio
+  "Salvadanaio principale".
 - Tema chiaro/scuro automatico.
 
 ## Struttura
 
 ```
 lib/
-  main.dart                        avvio dell'app
-  models/movimento.dart            modello dati di un movimento
-  services/movimenti_repository.dart  persistenza su shared_preferences
-  screens/home_screen.dart         saldo, pulsanti, lista
+  main.dart                             avvio dell'app
+  models/movimento.dart                 modello di un movimento
+  models/salvadanaio.dart               modello di un salvadanaio
+  models/partita.dart                   modello di una partita arbitrata
+  services/repository.dart              persistenza su shared_preferences
+  screens/home_screen.dart              saldo totale, pulsanti, salvadanai
+  screens/salvadanaio_screen.dart       dettaglio e movimenti del salvadanaio
+  screens/arbitro_screen.dart           partite, compensi e stato pagamenti
   screens/aggiungi_movimento_screen.dart  inserimento entrata/uscita
-  widgets/movimento_tile.dart      riga della lista
-  theme/app_theme.dart             colori e tema
-android/                           progetto Android (Gradle, manifest, icone)
-.github/workflows/build-apk.yml    compilazione APK su GitHub Actions
+  widgets/                              schede, righe e dialoghi riutilizzabili
+  theme/app_theme.dart                  colori e tema
+android/                                progetto Android (Gradle, manifest, icone)
+.github/workflows/build-apk.yml         compilazione APK su GitHub Actions
 ```
 
 ## Compilare l'APK senza Flutter sul PC
@@ -40,7 +53,7 @@ Il workflow `.github/workflows/build-apk.yml` compila l'APK **direttamente su
 GitHub**, ad ogni push:
 
 1. installa Java 21 e Flutter (canale `stable`);
-2. esegue `flutter pub get`;
+2. esegue `flutter pub get` e `flutter test`;
 3. esegue `flutter build apk --release`;
 4. pubblica il file `app-release.apk` come **Artifact** del run.
 
@@ -69,4 +82,4 @@ flutter build apk --release
 ## Note
 
 - `applicationId`: `com.khalifa.salvadanaio`
-- Versione: `1.0.0+1` (modificabile in `pubspec.yaml`)
+- Versione: `2.0.0+2` (modificabile in `pubspec.yaml`)

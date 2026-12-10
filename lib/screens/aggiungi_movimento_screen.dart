@@ -7,9 +7,16 @@ import '../theme/app_theme.dart';
 
 /// Schermata di inserimento di una nuova entrata o uscita.
 class AggiungiMovimentoScreen extends StatefulWidget {
-  const AggiungiMovimentoScreen({super.key, required this.entrata});
+  const AggiungiMovimentoScreen({
+    super.key,
+    required this.entrata,
+    required this.salvadanaioId,
+    required this.nomeSalvadanaio,
+  });
 
   final bool entrata;
+  final String salvadanaioId;
+  final String nomeSalvadanaio;
 
   @override
   State<AggiungiMovimentoScreen> createState() =>
@@ -19,8 +26,10 @@ class AggiungiMovimentoScreen extends StatefulWidget {
 class _AggiungiMovimentoScreenState extends State<AggiungiMovimentoScreen> {
   static const List<String> _suggerimentiMotivo = <String>[
     'Paghetta',
+    'Stipendio',
     'Regalo',
     'Spesa',
+    'Partita',
     'Altro',
   ];
 
@@ -87,6 +96,7 @@ class _AggiungiMovimentoScreenState extends State<AggiungiMovimentoScreen> {
         motivo: motivo,
         data: _data,
         isEntrata: _entrata,
+        salvadanaioId: widget.salvadanaioId,
       ),
     );
   }
@@ -108,6 +118,27 @@ class _AggiungiMovimentoScreenState extends State<AggiungiMovimentoScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  Icons.savings_outlined,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Salvadanaio: ${widget.nomeSalvadanaio}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: testi.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
             TextField(
               controller: _importoController,
               autofocus: true,

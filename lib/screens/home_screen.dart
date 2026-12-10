@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/movimento.dart';
-import '../services/movimenti_repository.dart';
+import '../models/partita.dart';
+import '../models/salvadanaio.dart';
+import '../services/repository.dart';
 import '../theme/app_theme.dart';
-import '../widgets/movimento_tile.dart';
+import '../widgets/arbitro_card.dart';
+import '../widgets/card_saldo.dart';
+import '../widgets/dialog_salvadanaio.dart';
+import '../widgets/salvadanaio_card.dart';
 import 'aggiungi_movimento_screen.dart';
+import 'arbitro_screen.dart';
+import 'salvadanaio_screen.dart';
 
-/// Schermata principale: saldo totale, pulsanti rapidi e lista movimenti.
+/// Schermata principale: saldo totale, pulsanti rapidi e lista dei salvadanai.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -16,234 +23,246 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final NumberFormat _formatoImporto = NumberFormat.currency(
+  static final NumberFormat _formato = NumberFormat.currency(
     locale: 'it_IT',
     symbol: '€',
   );
-  final DateFormat _formatoData = DateFormat('dd/MM/yyyy');
 
-  MovimentiRepository? _repository;
+  Repository? _repository;
+  List<Salvadanaio> _salvadanai = const <Salvadanaio>[];
   List<Movimento> _movimenti = const <Movimento>[];
+  List<Partita> _partite = const <Partita>[];
   bool _inCaricamento = true;
 
   @override
   void initState() {
     super.initState();
-    _caricaDati();
+    _carica();
   }
 
-  Future<void> _caricaDati() async {
-    final repository = await MovimentiRepository.crea();
+  Future<void> _carica() async {
+    final repository = _repository ?? await Repository.crea();
+    final dati = repository.carica();
     if (!mounted) {
       return;
     }
     setState(() {
       _repository = repository;
-      _movimenti = repository.carica();
+      _salvadanai = dati.salvadanai;
+      _movimenti = dati.movimenti;
+      _partite = dati.partite;
       _inCaricamento = false;
     });
   }
 
-  double get _totaleEntrate => _movimenti
-      .where((movimento) => movimento.isEntrata)
-      .fold(0.0, (totale, movimento) => totale + movimento.importo);
+  double _saldoDi(String salvadanaioId) => _movimenti
+      .where((m) => m.salvadanaioId == salvadanaioId)
+      .fold(0.0, (totale, m) => totale + m.importoConSegno);
 
-  double get _totaleUscite => _movimenti
-      .where((movimento) => !movimento.isEntrata)
-      .fold(0.0, (totale, movimento) => totale + movimento.importo);
+  int _contaMovimenti(String salvadanaioId) =>
+      _movimenti.where((m) => m.salvadanaioId == salvadanaioId).length;
 
-  double get _saldo => _totaleEntrate - _totaleUscite;
+  double get _saldoTotale =>
+      _movimenti.fold(0.0, (totale, m) => totale + m.importoConSegno);
 
-  Future<void> _apriInserimento({required bool entrata}) async {
+  double get _entrate => _movimenti
+      .where((m) => m.isEntrata)
+      .fold(0.0, (totale, m) => totale + m.importo);
+
+  double get _uscite => _movimenti
+      .where((m) => !m.isEntrata)
+      .fold(0.0, (totale, m) => totale + m.importo);
+
+  double get _compensiDaRicevere => _partite
+      .where((partita) => !partita.pagata)
+      .fold(0.0, (totale, partita) => totale + partita.compenso);
+
+  Future<void> _creaSalvadanaio() async {
+    final risultato = await mostraDialogSalvadanaio(context);
+    final repository = _repository;
+    if (risultato == null || repository == null) {
+      return;
+    }
+
+    await repository.aggiungiSalvadanaio(
+      Salvadanaio(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        nome: risultato.nome,
+        colore: risultato.colore,
+      ),
+    );
+    await _carica();
+  }
+
+  Future<void> _inserisci({required bool entrata}) async {
     final repository = _repository;
     if (repository == null) {
+      return;
+    }
+    if (_salvadanai.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Crea prima un salvadanaio per registrare i movimenti.'),
+        ),
+      );
+      return;
+    }
+
+    final salvadanaio = await _scegliSalvadanaio(entrata: entrata);
+    if (salvadanaio == null || !mounted) {
       return;
     }
 
     final movimento = await Navigator.of(context).push<Movimento>(
       MaterialPageRoute<Movimento>(
-        builder: (_) => AggiungiMovimentoScreen(entrata: entrata),
+        builder: (_) => AggiungiMovimentoScreen(
+          entrata: entrata,
+          salvadanaioId: salvadanaio.id,
+          nomeSalvadanaio: salvadanaio.nome,
+        ),
       ),
     );
     if (movimento == null) {
       return;
     }
 
-    final aggiornati = <Movimento>[..._movimenti, movimento]
-      ..sort((a, b) => b.data.compareTo(a.data));
-    await repository.salva(aggiornati);
-
-    if (!mounted) {
-      return;
-    }
-    setState(() => _movimenti = aggiornati);
+    await repository.aggiungiMovimento(movimento);
+    await _carica();
   }
 
-  Future<void> _elimina(Movimento movimento) async {
-    final aggiornati =
-        _movimenti.where((esistente) => esistente.id != movimento.id).toList();
-
-    // Aggiorna subito la UI (serve anche a Dismissible), poi salva.
-    if (mounted) {
-      setState(() => _movimenti = aggiornati);
+  Future<Salvadanaio?> _scegliSalvadanaio({required bool entrata}) async {
+    if (_salvadanai.length == 1) {
+      return _salvadanai.first;
     }
 
-    await _repository?.salva(aggiornati);
-
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Movimento eliminato')),
+    return showModalBottomSheet<Salvadanaio>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  entrata ? 'Dove metti l\'entrata?' : 'Da quale salvadanaio?',
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+              ..._salvadanai.map(
+                (salvadanaio) => ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Color(salvadanaio.colore).withAlpha(40),
+                    foregroundColor: Color(salvadanaio.colore),
+                    child: const Icon(Icons.savings_outlined),
+                  ),
+                  title: Text(salvadanaio.nome),
+                  trailing: Text(_formato.format(_saldoDi(salvadanaio.id))),
+                  onTap: () => Navigator.of(sheetContext).pop(salvadanaio),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Future<bool> _chiediConferma(Movimento movimento) async {
-    final conferma = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminare il movimento?'),
-        content: Text('"${movimento.motivo}" verrà rimosso definitivamente.'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.uscita),
-            child: const Text('Elimina'),
-          ),
-        ],
+  Future<void> _apriSalvadanaio(Salvadanaio salvadanaio) async {
+    final repository = _repository;
+    if (repository == null) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SalvadanaioScreen(
+          repository: repository,
+          salvadanaioId: salvadanaio.id,
+        ),
       ),
     );
-    return conferma ?? false;
+    await _carica();
+  }
+
+  Future<void> _apriArbitro() async {
+    final repository = _repository;
+    if (repository == null) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ArbitroScreen(repository: repository),
+      ),
+    );
+    await _carica();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Salvadanaio')),
+      appBar: AppBar(
+        title: const Text('I miei salvadanai'),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _apriArbitro,
+            tooltip: 'Arbitro',
+            icon: const Icon(Icons.sports_soccer),
+          ),
+        ],
+      ),
+      floatingActionButton: _inCaricamento
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _creaSalvadanaio,
+              tooltip: 'Nuovo salvadanaio',
+              icon: const Icon(Icons.add),
+              label: const Text('Nuovo salvadanaio'),
+            ),
       body: _inCaricamento
           ? const Center(child: CircularProgressIndicator())
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Column(
-                    children: <Widget>[
-                      _cardSaldo(context),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: <Widget>[
-                          Expanded(child: _pulsanteMovimento(entrata: true)),
-                          const SizedBox(width: 12),
-                          Expanded(child: _pulsanteMovimento(entrata: false)),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      _intestazioneLista(context),
-                    ],
-                  ),
+                CardSaldo(
+                  titolo: 'Saldo totale',
+                  saldo: _saldoTotale,
+                  entrate: _entrate,
+                  uscite: _uscite,
+                  colori: const <Color>[Color(0xFF00695C), Color(0xFF2E7D32)],
                 ),
-                Expanded(child: _listaMovimenti(context)),
+                const SizedBox(height: 16),
+                Row(
+                  children: <Widget>[
+                    Expanded(child: _pulsante(entrata: true)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _pulsante(entrata: false)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ArbitroCard(
+                  numeroPartite: _partite.length,
+                  daRicevere: _compensiDaRicevere,
+                  onTap: _apriArbitro,
+                ),
+                const SizedBox(height: 20),
+                if (_salvadanai.isEmpty)
+                  _statoVuoto(context)
+                else
+                  ..._listaSalvadanai(context),
               ],
             ),
     );
   }
 
-  Widget _cardSaldo(BuildContext context) {
-    final testi = Theme.of(context).textTheme;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: <Color>[Color(0xFF00695C), Color(0xFF2E7D32)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'Saldo totale',
-            style: testi.titleSmall?.copyWith(
-              color: Colors.white70,
-              letterSpacing: 0.4,
-            ),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _formatoImporto.format(_saldo),
-              style: testi.displaySmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _riepilogo('Entrate', _totaleEntrate, Icons.south_east),
-              ),
-              Container(width: 1, height: 34, color: Colors.white24),
-              Expanded(
-                child: _riepilogo('Uscite', _totaleUscite, Icons.north_east),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _riepilogo(String etichetta, double importo, IconData icona) {
-    return Row(
-      children: <Widget>[
-        Icon(icona, color: Colors.white70, size: 18),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                etichetta,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _formatoImporto.format(importo),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _pulsanteMovimento({required bool entrata}) {
+  Widget _pulsante({required bool entrata}) {
     final colore = entrata ? AppTheme.entrata : AppTheme.uscita;
 
     return SizedBox(
       height: 68,
       child: FilledButton.icon(
-        onPressed: () => _apriInserimento(entrata: entrata),
+        onPressed: () => _inserisci(entrata: entrata),
         style: FilledButton.styleFrom(
           backgroundColor: colore,
           foregroundColor: Colors.white,
@@ -258,89 +277,68 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _intestazioneLista(BuildContext context) {
+  List<Widget> _listaSalvadanai(BuildContext context) {
     final testi = Theme.of(context).textTheme;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        Text(
-          'Movimenti',
-          style: testi.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    return <Widget>[
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Text(
+            'Salvadanai',
+            style: testi.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            _salvadanai.length == 1
+                ? '1 salvadanaio'
+                : '${_salvadanai.length} salvadanai',
+            style: testi.bodySmall,
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ..._salvadanai.map(
+        (salvadanaio) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: SalvadanaioCard(
+            salvadanaio: salvadanaio,
+            saldo: _saldoDi(salvadanaio.id),
+            numeroMovimenti: _contaMovimenti(salvadanaio.id),
+            onTap: () => _apriSalvadanaio(salvadanaio),
+          ),
         ),
-        Text(
-          _movimenti.length == 1
-              ? '1 movimento'
-              : '${_movimenti.length} movimenti',
-          style: testi.bodySmall,
-        ),
-      ],
-    );
+      ),
+    ];
   }
 
-  Widget _listaMovimenti(BuildContext context) {
-    if (_movimenti.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                Icons.savings_outlined,
-                size: 64,
-                color: Theme.of(context).colorScheme.outline,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Nessun movimento',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tocca "Entrata" o "Uscita" per iniziare a tenere traccia '
-                'dei tuoi risparmi.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+  Widget _statoVuoto(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      itemCount: _movimenti.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (listContext, indice) {
-        final movimento = _movimenti[indice];
-        return Dismissible(
-          key: ValueKey<String>(movimento.id),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (_) => _chiediConferma(movimento),
-          onDismissed: (_) => _elimina(movimento),
-          background: Container(
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(
-              color: AppTheme.uscita,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(Icons.delete_outline, color: Colors.white),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: <Widget>[
+          Icon(Icons.savings_outlined, size: 64, color: schema.outline),
+          const SizedBox(height: 12),
+          Text(
+            'Nessun salvadanaio',
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          child: MovimentoTile(
-            movimento: movimento,
-            importoFormattato: _formatoImporto.format(movimento.importo),
-            dataFormattata: _formatoData.format(movimento.data),
-            onElimina: () async {
-              if (await _chiediConferma(movimento)) {
-                await _elimina(movimento);
-              }
-            },
+          const SizedBox(height: 4),
+          Text(
+            'Crea il tuo primo salvadanaio: ad esempio "Risparmio", '
+            '"Telefono" o "Vacanza".',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        );
-      },
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _creaSalvadanaio,
+            icon: const Icon(Icons.add),
+            label: const Text('Crea salvadanaio'),
+          ),
+        ],
+      ),
     );
   }
 }

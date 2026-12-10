@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salvadanaio/main.dart';
 
 void main() {
-  testWidgets('la schermata principale mostra saldo e pulsanti',
+  testWidgets('la schermata principale mostra saldo, pulsanti e arbitro',
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
 
@@ -13,6 +13,8 @@ void main() {
     expect(find.text('Saldo totale'), findsOneWidget);
     expect(find.text('Entrata'), findsOneWidget);
     expect(find.text('Uscita'), findsOneWidget);
-    expect(find.text('Nessun movimento'), findsOneWidget);
+    expect(find.text('Arbitro'), findsOneWidget);
+    expect(find.text('Nessun salvadanaio'), findsOneWidget);
+    expect(find.text('Crea salvadanaio'), findsOneWidget);
   });
 }
