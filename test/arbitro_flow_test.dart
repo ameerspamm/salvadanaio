@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salvadanaio/main.dart';
 
 void main() {
-  testWidgets('registra una partita e segna il compenso come ricevuto',
+  testWidgets('registra, segna come ricevuta ed elimina una partita',
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
 
@@ -41,5 +41,17 @@ void main() {
     expect(find.text('Compenso segnato come ricevuto'), findsOneWidget);
     expect(find.textContaining('30,00'), findsWidgets);
     expect(find.textContaining('Ricevuta'), findsWidgets);
+
+    // Si può eliminare una partita aggiunta per sbaglio dal dialogo di modifica.
+    await tester.tap(find.text('Campionato U17 – Team A vs Team B'));
+    await tester.pumpAndSettle();
+    expect(find.text('Modifica partita'), findsOneWidget);
+
+    await tester.tap(find.text('Elimina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Elimina'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nessuna partita'), findsOneWidget);
   });
 }

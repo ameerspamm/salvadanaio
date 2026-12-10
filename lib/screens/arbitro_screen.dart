@@ -70,21 +70,22 @@ class _ArbitroScreenState extends State<ArbitroScreen> {
   }
 
   Future<void> _nuovaPartita() async {
-    final partita = await mostraDialogPartita(context);
-    if (partita == null) {
+    final esito = await mostraDialogPartita(context);
+    if (esito is! PartitaSalvata) {
       return;
     }
-    await widget.repository.aggiungiPartita(partita);
+    await widget.repository.aggiungiPartita(esito.partita);
     _carica();
   }
 
   Future<void> _modificaPartita(Partita partita) async {
-    final aggiornata = await mostraDialogPartita(context, esistente: partita);
-    if (aggiornata == null) {
-      return;
+    final esito = await mostraDialogPartita(context, esistente: partita);
+    if (esito is PartitaSalvata) {
+      await widget.repository.aggiornaPartita(esito.partita);
+      _carica();
+    } else if (esito is PartitaDaEliminare) {
+      await _eliminaPartita(esito.partita);
     }
-    await widget.repository.aggiornaPartita(aggiornata);
-    _carica();
   }
 
   Future<void> _cambiaStato(Partita partita) async {
@@ -163,7 +164,8 @@ class _ArbitroScreenState extends State<ArbitroScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Tocca una partita per modificarla, scorri per eliminarla.',
+                      'Tocca una partita per modificarla o eliminarla '
+                      '(oppure scorri a sinistra).',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

@@ -4,13 +4,30 @@ import 'package:intl/intl.dart';
 
 import '../models/partita.dart';
 
+/// Esito del dialogo di una partita: salvata oppure da eliminare.
+sealed class EsitoDialogPartita {
+  const EsitoDialogPartita();
+}
+
+class PartitaSalvata extends EsitoDialogPartita {
+  const PartitaSalvata(this.partita);
+
+  final Partita partita;
+}
+
+class PartitaDaEliminare extends EsitoDialogPartita {
+  const PartitaDaEliminare(this.partita);
+
+  final Partita partita;
+}
+
 /// Mostra il dialogo per creare o modificare una partita arbitrata.
-/// Restituisce la partita compilata, oppure null se annullato.
-Future<Partita?> mostraDialogPartita(
+/// Restituisce l'esito scelto, oppure null se annullato.
+Future<EsitoDialogPartita?> mostraDialogPartita(
   BuildContext context, {
   Partita? esistente,
 }) {
-  return showDialog<Partita>(
+  return showDialog<EsitoDialogPartita>(
     context: context,
     builder: (_) => _DialogPartita(esistente: esistente),
   );
@@ -92,15 +109,50 @@ class _DialogPartitaState extends State<_DialogPartita> {
     }
 
     Navigator.of(context).pop(
-      Partita(
-        id: widget.esistente?.id ??
-            DateTime.now().microsecondsSinceEpoch.toString(),
-        descrizione: descrizione,
-        data: _data,
-        compenso: double.parse(importo!.toStringAsFixed(2)),
-        pagata: _pagata,
+      PartitaSalvata(
+        Partita(
+          id: widget.esistente?.id ??
+              DateTime.now().microsecondsSinceEpoch.toString(),
+          descrizione: descrizione,
+          data: _data,
+          compenso: double.parse(importo!.toStringAsFixed(2)),
+          pagata: _pagata,
+        ),
       ),
     );
+  }
+
+  Future<void> _elimina() async {
+    final esistente = widget.esistente;
+    if (esistente == null) {
+      return;
+    }
+
+    final conferma = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminare la partita?'),
+        content: Text(
+          '"${esistente.descrizione}" verrà rimossa definitivamente.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('Elimina'),
+          ),
+        ],
+      ),
+    );
+    if (conferma == true && mounted) {
+      Navigator.of(context).pop(PartitaDaEliminare(esistente));
+    }
   }
 
   @override
@@ -183,6 +235,14 @@ class _DialogPartitaState extends State<_DialogPartita> {
         ),
       ),
       actions: <Widget>[
+        if (widget.esistente != null)
+          TextButton(
+            onPressed: _elimina,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Elimina'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Annulla'),

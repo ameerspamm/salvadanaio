@@ -8,10 +8,11 @@ salvadanai** (Risparmio, Telefono, Vacanza…) e una sezione dedicata ai
 
 - **Più salvadanai**, ognuno con nome, colore e saldo proprio: uno per il
   risparmio, uno per il telefono, ecc.
-- **Saldo totale** in alto, con riepilogo di entrate e uscite. Quando il saldo
-  è **negativo** la scheda diventa **rossa**.
-- Due pulsanti grandi: **Entrata (+)** e **Uscita (−)**; con più salvadanai
-  l'app chiede su quale registrare il movimento.
+- La **home mostra solo l'elenco dei salvadanai**, senza il totale complessivo
+  di tutti: si apre il singolo salvadanaio per vedere i suoi dati.
+- **Dettaglio del salvadanaio** con saldo, entrate, uscite e movimenti. Quando
+  il saldo è **negativo** la scheda del saldo diventa **rossa**.
+- Due pulsanti grandi nel dettaglio: **Entrata (+)** e **Uscita (−)**.
 - Schermata di inserimento con:
   - importo numerico (accetta virgola o punto);
   - motivo selezionabile tra **Paghetta, Stipendio, Regalo, Spesa, Partita,

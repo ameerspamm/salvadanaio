@@ -1,20 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/movimento.dart';
 import '../models/partita.dart';
 import '../models/salvadanaio.dart';
 import '../services/repository.dart';
-import '../theme/app_theme.dart';
 import '../widgets/arbitro_card.dart';
-import '../widgets/card_saldo.dart';
 import '../widgets/dialog_salvadanaio.dart';
 import '../widgets/salvadanaio_card.dart';
-import 'aggiungi_movimento_screen.dart';
 import 'arbitro_screen.dart';
 import 'salvadanaio_screen.dart';
 
-/// Schermata principale: saldo totale, pulsanti rapidi e lista dei salvadanai.
+/// Schermata principale: elenco dei salvadanai e accesso alla sezione Arbitro.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -23,11 +19,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static final NumberFormat _formato = NumberFormat.currency(
-    locale: 'it_IT',
-    symbol: '€',
-  );
-
   Repository? _repository;
   List<Salvadanaio> _salvadanai = const <Salvadanaio>[];
   List<Movimento> _movimenti = const <Movimento>[];
@@ -62,17 +53,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _contaMovimenti(String salvadanaioId) =>
       _movimenti.where((m) => m.salvadanaioId == salvadanaioId).length;
 
-  double get _saldoTotale =>
-      _movimenti.fold(0.0, (totale, m) => totale + m.importoConSegno);
-
-  double get _entrate => _movimenti
-      .where((m) => m.isEntrata)
-      .fold(0.0, (totale, m) => totale + m.importo);
-
-  double get _uscite => _movimenti
-      .where((m) => !m.isEntrata)
-      .fold(0.0, (totale, m) => totale + m.importo);
-
   double get _compensiDaRicevere => _partite
       .where((partita) => !partita.pagata)
       .fold(0.0, (totale, partita) => totale + partita.compenso);
@@ -92,82 +72,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     await _carica();
-  }
-
-  Future<void> _inserisci({required bool entrata}) async {
-    final repository = _repository;
-    if (repository == null) {
-      return;
-    }
-    if (_salvadanai.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Crea prima un salvadanaio per registrare i movimenti.'),
-        ),
-      );
-      return;
-    }
-
-    final salvadanaio = await _scegliSalvadanaio(entrata: entrata);
-    if (salvadanaio == null || !mounted) {
-      return;
-    }
-
-    final movimento = await Navigator.of(context).push<Movimento>(
-      MaterialPageRoute<Movimento>(
-        builder: (_) => AggiungiMovimentoScreen(
-          entrata: entrata,
-          salvadanaioId: salvadanaio.id,
-          nomeSalvadanaio: salvadanaio.nome,
-        ),
-      ),
-    );
-    if (movimento == null) {
-      return;
-    }
-
-    await repository.aggiungiMovimento(movimento);
-    await _carica();
-  }
-
-  Future<Salvadanaio?> _scegliSalvadanaio({required bool entrata}) async {
-    if (_salvadanai.length == 1) {
-      return _salvadanai.first;
-    }
-
-    return showModalBottomSheet<Salvadanaio>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  entrata ? 'Dove metti l\'entrata?' : 'Da quale salvadanaio?',
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
-                ),
-              ),
-              ..._salvadanai.map(
-                (salvadanaio) => ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Color(salvadanaio.colore).withAlpha(40),
-                    foregroundColor: Color(salvadanaio.colore),
-                    child: const Icon(Icons.savings_outlined),
-                  ),
-                  title: Text(salvadanaio.nome),
-                  trailing: Text(_formato.format(_saldoDi(salvadanaio.id))),
-                  onTap: () => Navigator.of(sheetContext).pop(salvadanaio),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _apriSalvadanaio(Salvadanaio salvadanaio) async {
@@ -225,55 +129,18 @@ class _HomeScreenState extends State<HomeScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: <Widget>[
-                CardSaldo(
-                  titolo: 'Saldo totale',
-                  saldo: _saldoTotale,
-                  entrate: _entrate,
-                  uscite: _uscite,
-                  colori: const <Color>[Color(0xFF00695C), Color(0xFF2E7D32)],
-                ),
+                if (_salvadanai.isEmpty)
+                  _statoVuoto(context)
+                else
+                  ..._listaSalvadanai(context),
                 const SizedBox(height: 16),
-                Row(
-                  children: <Widget>[
-                    Expanded(child: _pulsante(entrata: true)),
-                    const SizedBox(width: 12),
-                    Expanded(child: _pulsante(entrata: false)),
-                  ],
-                ),
-                const SizedBox(height: 12),
                 ArbitroCard(
                   numeroPartite: _partite.length,
                   daRicevere: _compensiDaRicevere,
                   onTap: _apriArbitro,
                 ),
-                const SizedBox(height: 20),
-                if (_salvadanai.isEmpty)
-                  _statoVuoto(context)
-                else
-                  ..._listaSalvadanai(context),
               ],
             ),
-    );
-  }
-
-  Widget _pulsante({required bool entrata}) {
-    final colore = entrata ? AppTheme.entrata : AppTheme.uscita;
-
-    return SizedBox(
-      height: 68,
-      child: FilledButton.icon(
-        onPressed: () => _inserisci(entrata: entrata),
-        style: FilledButton.styleFrom(
-          backgroundColor: colore,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        icon: Icon(entrata ? Icons.add : Icons.remove),
-        label: Text(entrata ? 'Entrata' : 'Uscita'),
-      ),
     );
   }
 

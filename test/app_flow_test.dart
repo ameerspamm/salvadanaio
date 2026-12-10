@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salvadanaio/main.dart';
 
 void main() {
-  testWidgets('crea un salvadanaio, aggiunge una entrata e la elimina',
+  testWidgets('apre un salvadanaio, aggiunge una entrata e la elimina',
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
 
@@ -19,7 +19,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Risparmio'), findsOneWidget);
 
-    // Apre la schermata di inserimento.
+    // Dalla home si entra nel salvadanaio: qui ci sono saldo e movimenti.
+    await tester.ensureVisible(find.text('Risparmio'));
+    await tester.tap(find.text('Risparmio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saldo'), findsOneWidget);
+    expect(find.text('Nessun movimento'), findsOneWidget);
+
+    // Apre la schermata di inserimento dalla scheda del salvadanaio.
     await tester.tap(find.text('Entrata'));
     await tester.pumpAndSettle();
     expect(find.text('Nuova entrata'), findsOneWidget);
@@ -33,10 +40,7 @@ void main() {
     await tester.tap(find.text('Salva entrata'));
     await tester.pumpAndSettle();
 
-    // Apre il salvadanaio: il movimento è in lista.
-    await tester.ensureVisible(find.text('Risparmio'));
-    await tester.tap(find.text('Risparmio'));
-    await tester.pumpAndSettle();
+    // Tornati al dettaglio: il movimento è in lista e il saldo aggiornato.
     expect(find.text('Paghetta'), findsOneWidget);
     expect(find.textContaining('12,50'), findsWidgets);
 
