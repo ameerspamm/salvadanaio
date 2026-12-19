@@ -1,0 +1,167 @@
+# Compleanni
+
+App Flutter per salvare le date di compleanno e collegarle al calendario del
+telefono con un evento che **si ripete automaticamente ogni anno**. Così il
+promemoria non va più creato a mano anno per anno.
+
+Funziona con:
+
+- **Android Calendar** (Google Calendar, calendari locali e gli altri account
+  presenti sul telefono);
+- **Apple Calendar** su iPhone e iPad, tramite EventKit e i calendari iCloud;
+- **versione web** per iPhone/iPad senza IPA: si usa da Safari o Chrome e
+  scarica un file `.ics` da aprire nel Calendario di Apple (o Google Calendar).
+
+## Funzionalità
+
+- Inserimento di nome, data e note facoltative.
+- Anno di nascita facoltativo: l'app mostra anche quanti anni compie.
+- Elenco dei prossimi compleanni, ordinato per giorni mancanti.
+- Evento **tutto il giorno** nel calendario scelto, con ricorrenza annuale.
+- Promemoria configurabile: nessuno, il giorno stesso, 1 giorno, 3 giorni o
+  1 settimana prima.
+- Scelta del calendario tra quelli scrivibili presenti sul telefono.
+- Modifica ed eliminazione del compleanno con rimozione dell'evento dal
+  calendario.
+- I dati restano sul telefono (`shared_preferences`); il calendario viene
+  aggiornato solo quando si salva.
+- Tema chiaro/scuro automatico e interfaccia in italiano.
+
+Il 29 febbraio viene gestito anche negli anni non bisestili: nel calendario
+compare il 28 febbraio, mentre la data salvata nell'app resta il 29 febbraio.
+
+## Come funziona il collegamento
+
+Alla prima aggiunta l'app chiede il permesso di leggere e scrivere nel
+calendario. Poi:
+
+1. legge l'elenco dei calendari scrivibili;
+2. crea un evento tutto il giorno con regola `FREQ=YEARLY`;
+3. aggiunge il promemoria scelto;
+4. salva l'identificativo dell'evento nel telefono, per poterlo aggiornare o
+   eliminare in seguito.
+
+Su Android viene usato `CalendarContract`; su iOS viene usato `EventKit`.
+L'evento resta nel calendario anche se in futuro l'app viene disinstallata.
+
+Sul web non esiste un calendario di sistema accessibile dal browser: l'app
+genera un evento identico in un file **`.ics`** (tutto il giorno, `FREQ=YEARLY`
+e `VALARM` per il promemoria) e lo fa scaricare dal browser. Aprendo il file su
+iPhone, iOS propone di aggiungerlo al Calendario; da lì la ricorrenza annuale
+funziona da sola.
+
+## Struttura
+
+```
+lib/
+  main.dart                         avvio e tema
+  models/compleanno.dart            modello e calcolo del prossimo compleanno
+  services/birthday_repository.dart salvataggio locale
+  services/calendar_service.dart    ponte verso Android Calendar / Apple Calendar / web
+  services/ics_builder.dart         generazione del file .ics per la versione web
+  services/ics_download_*.dart      download del file .ics nel browser
+  screens/home_screen.dart          elenco e prossimo compleanno
+  screens/birthday_form_screen.dart inserimento, calendario e promemoria
+  widgets/birthday_card.dart        scheda del compleanno
+  theme/app_theme.dart              colori chiaro/scuro
+android/.../CalendarBridge.kt       CalendarContract (Android)
+ios/Runner/AppDelegate.swift        EventKit (Apple Calendar)
+web/                                PWA: index.html, manifest e icone
+```
+
+## Compilare l'APK Android
+
+L'APK viene compilato da GitHub Actions al push nella cartella `compleanni/`:
+
+1. apri **Actions** → workflow **Build Compleanni APK**;
+2. apri l'ultima esecuzione verde;
+3. scarica l'artifact **compleanni-apk**;
+4. installa `app-release.apk` sul telefono.
+
+In alternativa, per avere un link diretto alla Release:
+
+```bash
+git tag compleanni-v1.0.0
+git push origin compleanni-v1.0.0
+```
+
+Il workflow allega `app-release.apk` alla Release **Compleanni compleanni-v1.0.0**,
+scaricabile dalla scheda **Releases** del repository.
+
+L'APK è firmato con la chiave di debug: va bene per installarlo e provarlo, ma
+non per pubblicarlo sul Play Store.
+
+In locale, con Flutter installato:
+
+```bash
+cd compleanni
+flutter pub get
+flutter test
+flutter build apk --release
+```
+
+## Versione web per iPhone (senza IPA)
+
+Il workflow **Pubblica Compleanni Web** compila `flutter build web` al push su
+`main` e pubblica l'app su GitHub Pages.
+
+**Una tantum:** nel repository apri **Settings → Pages** e imposta **Source** su
+**GitHub Actions**.
+
+Indirizzo dell'app:
+
+```
+https://ameerspamm.github.io/salvadanaio/
+```
+
+Da iPhone:
+
+1. apri l'indirizzo con **Safari** (o Chrome);
+2. aggiungi un compleanno e attiva **Aggiungi al calendario**;
+3. premi **Salva compleanno**: il browser scarica un file `compleanno-....ics`;
+4. apri il file dai download: iOS mostra **Aggiungi tutto al calendario**;
+5. conferma: l'evento si ripete ogni anno con il promemoria scelto.
+
+Per averla come icona sulla schermata Home: **Condividi → Aggiungi a Home**.
+
+La compilazione locale della versione web è possibile con Flutter installato:
+
+```bash
+cd compleanni
+flutter pub get
+flutter test
+flutter build web --release --base-href /salvadanaio/
+```
+
+## Compilare per iPhone / Apple Calendar
+
+Serve un Mac con Xcode. Il workflow **Build Compleanni iOS** verifica la
+compilazione su macOS, ma produce un `.app` **non firmato**: per installarlo
+su un iPhone serve la firma con il proprio team Apple.
+
+```bash
+cd compleanni
+flutter pub get
+open ios/Runner.xcworkspace
+```
+
+In Xcode scegli il team di sviluppo in **Signing & Capabilities**, collega
+l'iPhone e premi Run. In alternativa:
+
+```bash
+flutter build ios --release
+```
+
+La descrizione del permesso calendario è già presente in
+`ios/Runner/Info.plist` (`NSCalendarsFullAccessUsageDescription` e
+`NSCalendarsUsageDescription`).
+
+## Test
+
+```bash
+cd compleanni
+flutter test
+```
+
+I test coprono il calcolo delle date (incluso il 29 febbraio), il salvataggio
+locale, il ponte con il calendario e le schermate principali.

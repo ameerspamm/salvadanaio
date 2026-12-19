@@ -1,0 +1,67 @@
+name: Build Compleanni iOS
+
+on:
+  push:
+    paths:
+      - "compleanni/**"
+      - ".github/workflows/build-compleanni-ios.yml"
+  pull_request:
+    paths:
+      - "compleanni/**"
+      - ".github/workflows/build-compleanni-ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-compleanni-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: compleanni
+
+jobs:
+  build:
+    name: Verifica compilazione iOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+
+      - name: Installa Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: Versione Flutter e Xcode
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Scarica le dipendenze
+        run: flutter pub get
+
+      - name: Esegui i test
+        run: flutter test
+
+      - name: Compila l'app iOS senza firma
+        run: flutter build ios --release --no-codesign
+
+      - name: Prepara l'artifact
+        run: |
+          cd build/ios/iphoneos
+          zip -r Runner-unsigned.app.zip Runner.app
+
+      - name: Carica l'app come artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: compleanni-ios-unsigned
+          path: compleanni/build/ios/iphoneos/Runner-unsigned.app.zip
+          if-no-files-found: error
+          retention-days: 30

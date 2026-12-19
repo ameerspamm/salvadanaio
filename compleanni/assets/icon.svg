@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sfondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E85D75"/>
+      <stop offset="1" stop-color="#F59E5B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#sfondo)"/>
+  <circle cx="820" cy="170" r="170" fill="#FFFFFF" opacity="0.10"/>
+  <circle cx="190" cy="860" r="150" fill="#FFFFFF" opacity="0.08"/>
+  <g>
+    <ellipse cx="512" cy="775" rx="340" ry="42" fill="#FFFFFF" opacity="0.25"/>
+    <rect x="210" y="490" width="604" height="220" rx="72" fill="#FFFFFF"/>
+    <path d="M210 505 Q210 445 285 445 H725 Q800 445 800 505 V555 H210 Z" fill="#FFFFFF"/>
+    <path d="M210 552 Q270 585 330 552 Q390 585 450 552 Q510 585 570 552 Q630 585 690 552 Q740 578 800 552 V585 H210 Z" fill="#FFF8F3"/>
+    <circle cx="340" cy="650" r="24" fill="#E85D75"/>
+    <circle cx="512" cy="670" r="24" fill="#F59E5B"/>
+    <circle cx="684" cy="650" r="24" fill="#E85D75"/>
+    <rect x="362" y="315" width="36" height="170" rx="18" fill="#FFFFFF"/>
+    <rect x="494" y="295" width="36" height="190" rx="18" fill="#FFFFFF"/>
+    <rect x="626" y="315" width="36" height="170" rx="18" fill="#FFFFFF"/>
+    <path d="M380 240 Q418 285 380 325 Q342 285 380 240 Z" fill="#FFD166"/>
+    <path d="M512 215 Q550 260 512 300 Q474 260 512 215 Z" fill="#FFD166"/>
+    <path d="M644 240 Q682 285 644 325 Q606 285 644 240 Z" fill="#FFD166"/>
+  </g>
+</svg>

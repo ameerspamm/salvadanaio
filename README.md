@@ -1,3 +1,22 @@
+# App Salvadanaio e Compleanni
+
+Questo repository contiene due app Flutter separate:
+
+- **Salvadanaio** (questa cartella): entrate, uscite, salvadanai e partite.
+- **Compleanni** (`compleanni/`): date di compleanno collegate ad Android
+  Calendar e Apple Calendar, con evento ricorrente ogni anno. C'è anche la
+  **versione web** per iPhone/iPad senza IPA. Vedi
+  [`compleanni/README.md`](compleanni/README.md).
+
+Download di Compleanni:
+- **APK Android**: scheda **Actions** → workflow **Build Compleanni APK** →
+  artifact `compleanni-apk` (oppure scheda **Releases** con un tag
+  `compleanni-v*`).
+- **Web per iPhone**: <https://ameerspamm.github.io/salvadanaio/> (una tantum:
+  **Settings → Pages → Source: GitHub Actions**).
+
+---
+
 # Salvadanaio
 
 App Android in Flutter per tenere traccia di entrate e uscite, con **più

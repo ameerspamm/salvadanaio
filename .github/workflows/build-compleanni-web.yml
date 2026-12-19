@@ -1,0 +1,78 @@
+name: Pubblica Compleanni Web
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "compleanni/**"
+      - ".github/workflows/build-compleanni-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-compleanni
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: compleanni
+
+jobs:
+  build:
+    name: Compila la versione web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+
+      - name: Installa Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: Versione Flutter
+        run: flutter --version
+
+      - name: Scarica le dipendenze
+        run: flutter pub get
+
+      - name: Esegui i test
+        run: flutter test
+
+      - name: Compila la web app
+        run: flutter build web --release --base-href /salvadanaio/
+
+      - name: Salva la web app come artifact scaricabile
+        uses: actions/upload-artifact@v4
+        with:
+          name: compleanni-web
+          path: compleanni/build/web
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepara l'artifact di GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: compleanni/build/web
+
+  deploy:
+    name: Pubblica su GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Pubblica
+        id: deployment
+        uses: actions/deploy-pages@v4
