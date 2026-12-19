@@ -66,6 +66,8 @@ class NotificationService {
         'day': compleanno.giorno,
         'month': compleanno.mese,
         'reminderMinutes': compleanno.promemoriaMinuti,
+        'hour': compleanno.oraNotifica,
+        'minute': compleanno.minutoNotifica,
       });
     } on MissingPluginException {
       // Piattaforma senza il ponte delle notifiche (es. test).

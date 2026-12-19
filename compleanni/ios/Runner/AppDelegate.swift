@@ -475,6 +475,8 @@ final class NotificationPlugin: NSObject, FlutterPlugin {
     let day = intValue(args["day"]) ?? 0
     let month = intValue(args["month"]) ?? 0
     let reminderMinutes = intValue(args["reminderMinutes"]) ?? 0
+    let hour = intValue(args["hour"]) ?? 9
+    let minute = intValue(args["minute"]) ?? 0
     let notificationId = identifier(id)
 
     center.removePendingNotificationRequests(withIdentifiers: [notificationId])
@@ -483,7 +485,10 @@ final class NotificationPlugin: NSObject, FlutterPlugin {
       result(true)
       return
     }
-    guard !name.isEmpty, (1...12).contains(month), (1...31).contains(day) else {
+    guard
+      !name.isEmpty, (1...12).contains(month), (1...31).contains(day),
+      (0...23).contains(hour), (0...59).contains(minute)
+    else {
       result(
         FlutterError(
           code: "dati_non_validi",
@@ -510,9 +515,10 @@ final class NotificationPlugin: NSObject, FlutterPlugin {
       return
     }
     components.day = min(day, daysInMonth.count)
+    let daysBefore = reminderMinutes / 1440
     guard
       let birthday = gregorian.date(from: components),
-      let reminderDate = gregorian.date(byAdding: .minute, value: -reminderMinutes, to: birthday)
+      let reminderDate = gregorian.date(byAdding: .day, value: -daysBefore, to: birthday)
     else {
       result(false)
       return
@@ -522,8 +528,8 @@ final class NotificationPlugin: NSObject, FlutterPlugin {
     var reminderComponents = DateComponents()
     reminderComponents.month = reminderComponentsTmp.month
     reminderComponents.day = reminderComponentsTmp.day
-    reminderComponents.hour = 9
-    reminderComponents.minute = 0
+    reminderComponents.hour = hour
+    reminderComponents.minute = minute
 
     let content = UNMutableNotificationContent()
     content.title = "Compleanno di \(name)"

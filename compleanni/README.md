@@ -21,8 +21,10 @@ Funziona con:
 - Promemoria configurabile: nessuno, il giorno stesso, 1 giorno, 3 giorni o
   1 settimana prima.
 - **Notifica dall'app**: oltre all'evento nel calendario, l'app invia una sua
-  notifica annuale alle 9:00 del giorno scelto (con lo stesso anticipo del
-  promemoria), anche se il calendario è disattivato.
+  notifica annuale all'orario che scegli (predefinito 9:00), con lo stesso
+  anticipo del promemoria, anche se il calendario è disattivato.
+  Esempio: «1 giorno prima» + orario 22:34 = notifica alle 22:34 del giorno
+  prima.
 - Scelta del calendario tra quelli scrivibili presenti sul telefono.
 - Modifica ed eliminazione del compleanno con rimozione dell'evento dal
   calendario.

@@ -40,6 +40,8 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
   bool _erroreData = false;
   bool _calendario = true;
   bool _notificaApp = true;
+  int _oraNotifica = 9;
+  int _minutoNotifica = 0;
   int _promemoria = 1440;
   String? _calendarId;
   List<CalendarioTelefono> _calendari = <CalendarioTelefono>[];
@@ -62,6 +64,14 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       _annoSconosciuto = esistente.anno == null;
       _calendario = esistente.nelCalendario;
       _notificaApp = esistente.notificaApp;
+      _oraNotifica = esistente.oraNotifica;
+      _minutoNotifica = esistente.minutoNotifica;
+      if (_oraNotifica < 0 || _oraNotifica > 23) {
+        _oraNotifica = 9;
+      }
+      if (_minutoNotifica < 0 || _minutoNotifica > 59) {
+        _minutoNotifica = 0;
+      }
       _promemoria = esistente.promemoriaMinuti;
       _calendarId = esistente.calendarId;
       if (!_opzioniPromemoria.containsKey(_promemoria)) {
@@ -129,6 +139,29 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
   bool get _mostraPromemoria => widget.notificationService.isWeb
       ? _calendario
       : (_calendario || _notificaApp);
+
+  String get _testoOrario {
+    final ora = _oraNotifica.toString().padLeft(2, '0');
+    final minuto = _minutoNotifica.toString().padLeft(2, '0');
+    return '$ora:$minuto';
+  }
+
+  Future<void> _scegliOrario() async {
+    final scelta = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _oraNotifica, minute: _minutoNotifica),
+      helpText: 'Orario della notifica',
+      cancelText: 'Annulla',
+      confirmText: 'Scegli',
+    );
+    if (scelta == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _oraNotifica = scelta.hour;
+      _minutoNotifica = scelta.minute;
+    });
+  }
 
   Future<void> _cambiaNotificaApp(bool valore) async {
     if (!valore) {
@@ -294,6 +327,8 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       note: _noteController.text.trim(),
       promemoriaMinuti: _promemoria,
       notificaApp: notificheWeb ? false : _notificaApp,
+      oraNotifica: _oraNotifica,
+      minutoNotifica: _minutoNotifica,
       calendarId: widget.esistente?.calendarId,
       eventId: widget.esistente?.eventId,
     );
@@ -735,7 +770,8 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 subtitle: const Text(
-                  'Ricevi un avviso dall\'app alle 9:00, anche senza calendario.',
+                  'Ricevi un avviso dall\'app all\'orario che scegli, anche '
+                  'senza calendario.',
                   style: TextStyle(fontSize: 12.2),
                 ),
               ),
@@ -936,19 +972,43 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
           },
         ),
         if (!widget.notificationService.isWeb) ...<Widget>[
+          const SizedBox(height: 12),
+          Material(
+            color: schema.surface,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _salvataggio ? null : _scegliOrario,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Orario della notifica',
+                  prefixIcon: Icon(Icons.schedule),
+                ),
+                child: Text(
+                  _testoOrario,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Icon(
-                Icons.schedule,
+                Icons.info_outline,
                 size: 17,
                 color: schema.primary,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'La notifica dell\'app arriva alle 9:00 del giorno scelto. '
+                  'La notifica dell\'app arriva alle $_testoOrario del giorno '
+                  'scelto dal promemoria. Esempio: con «1 giorno prima» e '
+                  'orario 22:34 arriva alle 22:34 del giorno prima. '
                   'Se scegli «Nessun promemoria» non ricevi notifiche.',
                   style: TextStyle(
                     color: schema.onSurfaceVariant,

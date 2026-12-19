@@ -92,9 +92,12 @@ class NotificationBridge(
         val day = call.argument<Int>("day")
         val month = call.argument<Int>("month")
         val reminderMinutes = call.argument<Int>("reminderMinutes")
+        val hour = call.argument<Int>("hour") ?: 9
+        val minute = call.argument<Int>("minute") ?: 0
         if (id.isNullOrBlank() || name.isNullOrBlank() || day == null ||
             month == null || reminderMinutes == null ||
-            day !in 1..31 || month !in 1..12
+            day !in 1..31 || month !in 1..12 ||
+            hour !in 0..23 || minute !in 0..59
         ) {
             result.error(
                 "dati_non_validi",
@@ -110,6 +113,8 @@ class NotificationBridge(
                 .put("giorno", day)
                 .put("mese", month)
                 .put("promemoria", reminderMinutes)
+                .put("ora", hour)
+                .put("minuto", minute)
             salvaRecord(activity, id, record)
             if (reminderMinutes < 0) {
                 cancelAlarm(activity, id)
@@ -247,11 +252,13 @@ class NotificationBridge(
         ) {
             val giorno = record.optInt("giorno", 1)
             val mese = record.optInt("mese", 1)
+            val ora = record.optInt("ora", 9)
+            val minuto = record.optInt("minuto", 0)
             val promemoria = record.optInt("promemoria", 0)
             if (promemoria < 0) {
                 return
             }
-            val quando = prossimoTrigger(giorno, mese, promemoria, adesso)
+            val quando = prossimoTrigger(giorno, mese, ora, minuto, promemoria, adesso)
             val alarmManager =
                 context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             alarmManager.setAndAllowWhileIdle(
@@ -262,19 +269,22 @@ class NotificationBridge(
         }
 
         /**
-         * Prossima data in cui mostrare la notifica: compleanno alle 9:00
-         * meno i minuti di promemoria. Il 29 febbraio diventa il 28 negli
-         * anni non bisestili.
+         * Prossima data in cui mostrare la notifica: compleanno alle
+         * oraNotifica:minutoNotifica, spostato indietro di giorniPrima
+         * giorni. Il 29 febbraio diventa il 28 negli anni non bisestili.
          */
         fun prossimoTrigger(
             giorno: Int,
             mese: Int,
+            oraNotifica: Int,
+            minutoNotifica: Int,
             promemoriaMinuti: Int,
             adesso: Long,
         ): Long {
             val ora = Calendar.getInstance()
             ora.timeInMillis = adesso
             val annoCorrente = ora.get(Calendar.YEAR)
+            val giorniPrima = promemoriaMinuti / 1440
             for (anno in annoCorrente..(annoCorrente + 5)) {
                 val data = Calendar.getInstance()
                 data.clear()
@@ -283,11 +293,14 @@ class NotificationBridge(
                 data.set(Calendar.DAY_OF_MONTH, 1)
                 val ultimoGiorno = data.getActualMaximum(Calendar.DAY_OF_MONTH)
                 data.set(Calendar.DAY_OF_MONTH, minOf(giorno, ultimoGiorno))
-                data.set(Calendar.HOUR_OF_DAY, 9)
-                data.set(Calendar.MINUTE, 0)
+                data.set(Calendar.HOUR_OF_DAY, oraNotifica)
+                data.set(Calendar.MINUTE, minutoNotifica)
                 data.set(Calendar.SECOND, 0)
                 data.set(Calendar.MILLISECOND, 0)
-                val trigger = data.timeInMillis - promemoriaMinuti * 60_000L
+                if (giorniPrima > 0) {
+                    data.add(Calendar.DAY_OF_YEAR, -giorniPrima)
+                }
+                val trigger = data.timeInMillis
                 if (trigger > adesso) {
                     return trigger
                 }
