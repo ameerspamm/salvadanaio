@@ -19,3 +19,6 @@ android/key.properties
 
 # Sistema
 .DS_Store
+
+# Chiave di firma locale (mai caricare nel repository)
+.signing/

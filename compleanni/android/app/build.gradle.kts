@@ -3,6 +3,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val keyAliasEnv = System.getenv("ANDROID_KEY_ALIAS")
+val keyPasswordEnv = System.getenv("ANDROID_KEY_PASSWORD")
+val hasReleaseKeystore = !keystorePath.isNullOrBlank() &&
+    file(keystorePath).exists() &&
+    !keystorePassword.isNullOrBlank() &&
+    !keyAliasEnv.isNullOrBlank() &&
+    !keyPasswordEnv.isNullOrBlank()
+
 android {
     namespace = "com.khalifa.compleanni"
     compileSdk = flutter.compileSdkVersion
@@ -21,11 +31,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword!!
+                keyAlias = keyAliasEnv!!
+                keyPassword = keyPasswordEnv!!
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // APK installabile e testabile: firma con la chiave di debug.
-            // Per il Play Store configura una keystore dedicata.
-            signingConfig = signingConfigs.getByName("debug")
+            // Firma con la chiave fissa del repository (GitHub Secrets) se
+            // presente, così gli aggiornamenti si installano sopra la versione
+            // vecchia senza perdere i dati. Altrimenti usa la chiave di debug.
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
