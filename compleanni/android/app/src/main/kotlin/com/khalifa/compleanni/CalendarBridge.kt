@@ -230,7 +230,7 @@ class CalendarBridge(
 
             var annoEvento = oggi.get(Calendar.YEAR)
             var inizio = utcDate(annoEvento, month, safeDay(annoEvento, month, day))
-            if (inizio.before(oggiUtc)) {
+            if (inizio < oggiUtc) {
                 annoEvento += 1
                 inizio = utcDate(annoEvento, month, safeDay(annoEvento, month, day))
             }

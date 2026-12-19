@@ -44,9 +44,9 @@ final class CalendarPlugin: NSObject, FlutterPlugin {
     case "listCalendars":
       listCalendars(result)
     case "addBirthday":
-      addBirthday(call, result)
+      addBirthday(call, result: result)
     case "deleteEvent":
-      deleteEvent(call, result)
+      deleteEvent(call, result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
