@@ -20,6 +20,9 @@ Funziona con:
 - Evento **tutto il giorno** nel calendario scelto, con ricorrenza annuale.
 - Promemoria configurabile: nessuno, il giorno stesso, 1 giorno, 3 giorni o
   1 settimana prima.
+- **Notifica dall'app**: oltre all'evento nel calendario, l'app invia una sua
+  notifica annuale alle 9:00 del giorno scelto (con lo stesso anticipo del
+  promemoria), anche se il calendario è disattivato.
 - Scelta del calendario tra quelli scrivibili presenti sul telefono.
 - Modifica ed eliminazione del compleanno con rimozione dell'evento dal
   calendario.
@@ -58,6 +61,7 @@ lib/
   models/compleanno.dart            modello e calcolo del prossimo compleanno
   services/birthday_repository.dart salvataggio locale
   services/calendar_service.dart    ponte verso Android Calendar / Apple Calendar / web
+  services/notification_service.dart ponte per le notifiche locali annuali
   services/ics_builder.dart         generazione del file .ics per la versione web
   services/ics_download_*.dart      download del file .ics nel browser
   screens/home_screen.dart          elenco e prossimo compleanno
@@ -65,7 +69,8 @@ lib/
   widgets/birthday_card.dart        scheda del compleanno
   theme/app_theme.dart              colori chiaro/scuro
 android/.../CalendarBridge.kt       CalendarContract (Android)
-ios/Runner/AppDelegate.swift        EventKit (Apple Calendar)
+android/.../NotificationBridge.kt   notifiche locali annuali (AlarmManager)
+ios/Runner/AppDelegate.swift        EventKit (Apple Calendar) e notifiche locali
 web/                                PWA: index.html, manifest e icone
 ```
 

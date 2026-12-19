@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/home_screen.dart';
 import 'services/birthday_repository.dart';
 import 'services/calendar_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -21,10 +22,12 @@ class CompleanniApp extends StatelessWidget {
     super.key,
     required this.repository,
     this.calendarService,
+    this.notificationService,
   });
 
   final BirthdayRepository repository;
   final CalendarService? calendarService;
+  final NotificationService? notificationService;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +47,7 @@ class CompleanniApp extends StatelessWidget {
       home: HomeScreen(
         repository: repository,
         calendarService: calendarService ?? CalendarService(),
+        notificationService: notificationService ?? NotificationService(),
       ),
     );
   }

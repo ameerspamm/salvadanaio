@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../models/compleanno.dart';
 import '../services/calendar_service.dart';
+import '../services/notification_service.dart';
 
 class BirthdayFormScreen extends StatefulWidget {
   const BirthdayFormScreen({
     super.key,
     required this.calendarService,
+    required this.notificationService,
     this.esistente,
   });
 
   final CalendarService calendarService;
+  final NotificationService notificationService;
   final Compleanno? esistente;
 
   @override
@@ -36,6 +39,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
   bool _annoSconosciuto = false;
   bool _erroreData = false;
   bool _calendario = true;
+  bool _notificaApp = true;
   int _promemoria = 1440;
   String? _calendarId;
   List<CalendarioTelefono> _calendari = <CalendarioTelefono>[];
@@ -57,6 +61,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       _anno = esistente.anno;
       _annoSconosciuto = esistente.anno == null;
       _calendario = esistente.nelCalendario;
+      _notificaApp = esistente.notificaApp;
       _promemoria = esistente.promemoriaMinuti;
       _calendarId = esistente.calendarId;
       if (!_opzioniPromemoria.containsKey(_promemoria)) {
@@ -119,6 +124,33 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       _anno = scelta.year;
       _erroreData = false;
     });
+  }
+
+  bool get _mostraPromemoria => widget.notificationService.isWeb
+      ? _calendario
+      : (_calendario || _notificaApp);
+
+  Future<void> _cambiaNotificaApp(bool valore) async {
+    if (!valore) {
+      setState(() => _notificaApp = false);
+      return;
+    }
+
+    setState(() => _notificaApp = true);
+    var permesso = await widget.notificationService.haPermesso();
+    if (!permesso) {
+      permesso = await widget.notificationService.richiediPermesso();
+    }
+    if (!mounted) {
+      return;
+    }
+    if (!permesso) {
+      setState(() => _notificaApp = false);
+      _mostraMessaggio(
+        'Per ricevere la notifica, consenti le notifiche dalle impostazioni '
+        'del telefono.',
+      );
+    }
   }
 
   Future<void> _cambiaCalendario(bool valore) async {
@@ -233,6 +265,25 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       _permessoMancante = false;
     });
 
+    final notificheWeb = widget.notificationService.isWeb;
+    if (!notificheWeb && _notificaApp && _promemoria >= 0) {
+      var permesso = await widget.notificationService.haPermesso();
+      if (!permesso) {
+        permesso = await widget.notificationService.richiediPermesso();
+      }
+      if (!mounted) {
+        return;
+      }
+      if (!permesso) {
+        setState(() => _salvataggio = false);
+        await _mostraErroreNotifica(
+          'Accesso alle notifiche non concesso. Puoi consentirlo qui o dalle '
+          'impostazioni del telefono.',
+        );
+        return;
+      }
+    }
+
     var record = Compleanno(
       id: widget.esistente?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
@@ -242,6 +293,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       anno: _annoSconosciuto ? null : _anno,
       note: _noteController.text.trim(),
       promemoriaMinuti: _promemoria,
+      notificaApp: notificheWeb ? false : _notificaApp,
       calendarId: widget.esistente?.calendarId,
       eventId: widget.esistente?.eventId,
     );
@@ -331,6 +383,10 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
         record = record.senzaEvento();
       }
 
+      if (!notificheWeb) {
+        await widget.notificationService.programma(record);
+      }
+
       if (!mounted) {
         return;
       }
@@ -353,6 +409,27 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
         'Si è verificato un errore imprevisto durante il salvataggio.',
       );
     }
+  }
+
+  Future<void> _mostraErroreNotifica(String messaggio) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.notifications_off_outlined),
+        title: const Text('Notifica non attivata'),
+        content: Text(
+          '$messaggio\n\n'
+          'Puoi riprovare. Se vuoi salvare il compleanno senza notifica '
+          'dell\'app, disattiva «Notifica dall\'app».',
+        ),
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Ho capito'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _mostraErroreCalendario(String messaggio) {
@@ -622,8 +699,8 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Il compleanno resterà solo nell\'app e non riceverai '
-                        'il promemoria annuale dal calendario.',
+                        'Il compleanno resterà solo nell\'app e non verrà '
+                        'aggiunto al calendario.',
                         style: TextStyle(
                           color: schema.onSurfaceVariant,
                           fontSize: 12.3,
@@ -634,6 +711,39 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
                   ],
                 ),
               ),
+            if (!widget.notificationService.isWeb) ...<Widget>[
+              const SizedBox(height: 14),
+              SwitchListTile.adaptive(
+                value: _notificaApp,
+                onChanged: _salvataggio ? null : _cambiaNotificaApp,
+                contentPadding: EdgeInsets.zero,
+                secondary: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: schema.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(
+                    Icons.notifications_active_outlined,
+                    color: schema.onTertiaryContainer,
+                    size: 21,
+                  ),
+                ),
+                title: const Text(
+                  'Notifica dall\'app',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Ricevi un avviso dall\'app alle 9:00, anche senza calendario.',
+                  style: TextStyle(fontSize: 12.2),
+                ),
+              ),
+            ],
+            if (_mostraPromemoria) ...<Widget>[
+              const SizedBox(height: 10),
+              _costruisciSezionePromemoria(context),
+            ],
             const SizedBox(height: 24),
             _TitoloSezione(testo: 'Note facoltative'),
             const SizedBox(height: 10),
@@ -776,25 +886,6 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
           onChanged: (valore) => setState(() => _calendarId = valore),
         ),
         const SizedBox(height: 12),
-        _CampoDropdown<int>(
-          etichetta: 'Promemoria',
-          icona: Icons.notifications_none,
-          valore: _promemoria,
-          elementi: _opzioniPromemoria.entries
-              .map(
-                (opzione) => DropdownMenuItem<int>(
-                  value: opzione.key,
-                  child: Text(opzione.value),
-                ),
-              )
-              .toList(),
-          onChanged: (valore) {
-            if (valore != null) {
-              setState(() => _promemoria = valore);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -817,6 +908,58 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
             ),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _costruisciSezionePromemoria(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _CampoDropdown<int>(
+          etichetta: 'Promemoria',
+          icona: Icons.notifications_none,
+          valore: _promemoria,
+          elementi: _opzioniPromemoria.entries
+              .map(
+                (opzione) => DropdownMenuItem<int>(
+                  value: opzione.key,
+                  child: Text(opzione.value),
+                ),
+              )
+              .toList(),
+          onChanged: (valore) {
+            if (valore != null) {
+              setState(() => _promemoria = valore);
+            }
+          },
+        ),
+        if (!widget.notificationService.isWeb) ...<Widget>[
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                Icons.schedule,
+                size: 17,
+                color: schema.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'La notifica dell\'app arriva alle 9:00 del giorno scelto. '
+                  'Se scegli «Nessun promemoria» non ricevi notifiche.',
+                  style: TextStyle(
+                    color: schema.onSurfaceVariant,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -855,25 +998,6 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        _CampoDropdown<int>(
-          etichetta: 'Promemoria',
-          icona: Icons.notifications_none,
-          valore: _promemoria,
-          elementi: _opzioniPromemoria.entries
-              .map(
-                (opzione) => DropdownMenuItem<int>(
-                  value: opzione.key,
-                  child: Text(opzione.value),
-                ),
-              )
-              .toList(),
-          onChanged: (valore) {
-            if (valore != null) {
-              setState(() => _promemoria = valore);
-            }
-          },
         ),
       ],
     );

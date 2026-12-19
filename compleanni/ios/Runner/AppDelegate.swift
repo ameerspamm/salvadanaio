@@ -1,6 +1,7 @@
 import EventKit
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -8,6 +9,7 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -15,6 +17,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CalendarPlugin") {
       CalendarPlugin.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NotificationPlugin") {
+      NotificationPlugin.register(with: registrar)
     }
   }
 }
@@ -393,5 +398,189 @@ final class CalendarPlugin: NSObject, FlutterPlugin {
       return a | r | g | b
     }
     return 0xFFE85D75
+  }
+}
+
+/// Notifiche locali annuali per i compleanni.
+///
+/// Ogni compleanno con notifica attiva ha una notifica ripetuta ogni anno
+/// alle 9:00 del giorno scelto, con l'anticipo del promemoria.
+final class NotificationPlugin: NSObject, FlutterPlugin {
+  private let center = UNUserNotificationCenter.current()
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.khalifa.compleanni/notifications",
+      binaryMessenger: registrar.messenger()
+    )
+    let instance = NotificationPlugin()
+    registrar.addMethodCallDelegate(instance, channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "hasPermission":
+      hasPermission(result)
+    case "requestPermission":
+      requestPermission(result)
+    case "scheduleBirthday":
+      scheduleBirthday(call, result: result)
+    case "cancelBirthday":
+      cancelBirthday(call, result: result)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func hasPermission(_ result: @escaping FlutterResult) {
+    center.getNotificationSettings { settings in
+      let consentito =
+        settings.authorizationStatus == .authorized ||
+        settings.authorizationStatus == .provisional ||
+        settings.authorizationStatus == .ephemeral
+      DispatchQueue.main.async {
+        result(consentito)
+      }
+    }
+  }
+
+  private func requestPermission(_ result: @escaping FlutterResult) {
+    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+      DispatchQueue.main.async {
+        result(granted)
+      }
+    }
+  }
+
+  private func identifier(_ id: String) -> String {
+    return "compleanni-\(id)"
+  }
+
+  private func scheduleBirthday(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard
+      let args = call.arguments as? [String: Any],
+      let id = args["id"] as? String
+    else {
+      result(
+        FlutterError(
+          code: "dati_non_validi",
+          message: "Dati del promemoria mancanti.",
+          details: nil
+        )
+      )
+      return
+    }
+
+    let name = (args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let day = intValue(args["day"]) ?? 0
+    let month = intValue(args["month"]) ?? 0
+    let reminderMinutes = intValue(args["reminderMinutes"]) ?? 0
+    let notificationId = identifier(id)
+
+    center.removePendingNotificationRequests(withIdentifiers: [notificationId])
+
+    guard reminderMinutes >= 0 else {
+      result(true)
+      return
+    }
+    guard !name.isEmpty, (1...12).contains(month), (1...31).contains(day) else {
+      result(
+        FlutterError(
+          code: "dati_non_validi",
+          message: "La data del promemoria non è valida.",
+          details: nil
+        )
+      )
+      return
+    }
+
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = TimeZone.current
+
+    // Anno bisestile di riferimento: anche il 29 febbraio è valido.
+    var components = DateComponents()
+    components.year = 2024
+    components.month = month
+    components.day = 1
+    guard
+      let firstDay = gregorian.date(from: components),
+      let daysInMonth = gregorian.range(of: .day, in: .month, for: firstDay)
+    else {
+      result(false)
+      return
+    }
+    components.day = min(day, daysInMonth.count)
+    guard
+      let birthday = gregorian.date(from: components),
+      let reminderDate = gregorian.date(byAdding: .minute, value: -reminderMinutes, to: birthday)
+    else {
+      result(false)
+      return
+    }
+
+    let reminderComponentsTmp = gregorian.dateComponents([.month, .day], from: reminderDate)
+    var reminderComponents = DateComponents()
+    reminderComponents.month = reminderComponentsTmp.month
+    reminderComponents.day = reminderComponentsTmp.day
+    reminderComponents.hour = 9
+    reminderComponents.minute = 0
+
+    let content = UNMutableNotificationContent()
+    content.title = "Compleanno di \(name)"
+    let days = reminderMinutes / 1440
+    if days <= 0 {
+      content.body = "Oggi è il suo compleanno! Fagli gli auguri."
+    } else if days == 1 {
+      content.body = "Domani è il suo compleanno. Preparati a fargli gli auguri!"
+    } else {
+      content.body = "Mancano \(days) giorni al suo compleanno."
+    }
+    content.sound = .default
+
+    let trigger = UNCalendarNotificationTrigger(dateMatching: reminderComponents, repeats: true)
+    let request = UNNotificationRequest(
+      identifier: notificationId,
+      content: content,
+      trigger: trigger
+    )
+    center.add(request) { error in
+      DispatchQueue.main.async {
+        if let error = error {
+          result(
+            FlutterError(
+              code: "programmazione",
+              message: error.localizedDescription,
+              details: nil
+            )
+          )
+        } else {
+          result(true)
+        }
+      }
+    }
+  }
+
+  private func cancelBirthday(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard
+      let args = call.arguments as? [String: Any],
+      let id = args["id"] as? String
+    else {
+      result(false)
+      return
+    }
+    let notificationId = identifier(id)
+    center.removePendingNotificationRequests(withIdentifiers: [notificationId])
+    center.removeDeliveredNotifications(withIdentifiers: [notificationId])
+    result(true)
+  }
+
+  private func intValue(_ value: Any?) -> Int? {
+    if let number = value as? NSNumber {
+      return number.intValue
+    }
+    if let integer = value as? Int {
+      return integer
+    }
+    return nil
   }
 }

@@ -5,10 +5,15 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private lateinit var calendarBridge: CalendarBridge
+    private lateinit var notificationBridge: NotificationBridge
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         calendarBridge = CalendarBridge(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
+        notificationBridge = NotificationBridge(
             this,
             flutterEngine.dartExecutor.binaryMessenger,
         )
@@ -21,6 +26,11 @@ class MainActivity : FlutterActivity() {
     ) {
         if (::calendarBridge.isInitialized &&
             calendarBridge.onRequestPermissionsResult(requestCode, grantResults)
+        ) {
+            return
+        }
+        if (::notificationBridge.isInitialized &&
+            notificationBridge.onRequestPermissionsResult(requestCode, grantResults)
         ) {
             return
         }

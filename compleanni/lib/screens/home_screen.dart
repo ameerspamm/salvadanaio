@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/compleanno.dart';
 import '../services/birthday_repository.dart';
 import '../services/calendar_service.dart';
+import '../services/notification_service.dart';
 import '../widgets/birthday_card.dart';
 import 'birthday_form_screen.dart';
 
@@ -11,10 +12,12 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.calendarService,
+    required this.notificationService,
   });
 
   final BirthdayRepository repository;
   final CalendarService calendarService;
+  final NotificationService notificationService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -55,6 +58,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _caricamento = false;
       }
     });
+    await _sincronizzaNotifiche(compleanni);
+  }
+
+  /// Riprogramma le notifiche annuali dell'app per tutti i compleanni.
+  ///
+  /// Serve a ritrovarle dopo un riavvio del telefono o un aggiornamento
+  /// dell'app, e a togliere quelle dei compleanni disattivati.
+  Future<void> _sincronizzaNotifiche(List<Compleanno> compleanni) async {
+    if (widget.notificationService.isWeb) {
+      return;
+    }
+    for (final compleanno in compleanni) {
+      await widget.notificationService.programma(compleanno);
+    }
   }
 
   List<Compleanno> get _ordinati {
@@ -77,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (context) => BirthdayFormScreen(
           esistente: esistente,
           calendarService: widget.calendarService,
+          notificationService: widget.notificationService,
         ),
       ),
     );
@@ -187,6 +205,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final lista =
         _compleanni.where((elemento) => elemento.id != compleanno.id).toList();
+    try {
+      await widget.notificationService.annulla(compleanno.id);
+    } catch (_) {
+      // La notifica potrebbe non essere presente: si prosegue comunque.
+    }
     try {
       await widget.repository.salva(lista);
     } catch (_) {

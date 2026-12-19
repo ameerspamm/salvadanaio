@@ -11,6 +11,7 @@ class Compleanno {
     this.anno,
     this.note = '',
     this.promemoriaMinuti = 1440,
+    this.notificaApp = true,
     this.calendarId,
     this.eventId,
   });
@@ -25,6 +26,9 @@ class Compleanno {
   /// Minuti prima dell'evento per il promemoria del calendario.
   /// -1 significa nessun promemoria.
   final int promemoriaMinuti;
+
+  /// Vero se l'app deve inviare anche la sua notifica annuale.
+  final bool notificaApp;
 
   /// Identificativo del calendario scelto (Android o Apple).
   final String? calendarId;
@@ -125,6 +129,7 @@ class Compleanno {
       anno: anno,
       note: note,
       promemoriaMinuti: promemoriaMinuti,
+      notificaApp: notificaApp,
       calendarId: nuovoCalendarId,
       eventId: nuovoEventId,
     );
@@ -139,6 +144,7 @@ class Compleanno {
       anno: anno,
       note: note,
       promemoriaMinuti: promemoriaMinuti,
+      notificaApp: notificaApp,
     );
   }
 
@@ -151,6 +157,7 @@ class Compleanno {
       'anno': anno,
       'note': note,
       'promemoriaMinuti': promemoriaMinuti,
+      'notificaApp': notificaApp,
       'calendarId': calendarId,
       'eventId': eventId,
     };
@@ -166,6 +173,7 @@ class Compleanno {
       anno: (json['anno'] as num?)?.toInt(),
       note: json['note'] as String? ?? '',
       promemoriaMinuti: (json['promemoriaMinuti'] as num?)?.toInt() ?? 1440,
+      notificaApp: json['notificaApp'] as bool? ?? true,
       calendarId: json['calendarId'] as String?,
       eventId: json['eventId']?.toString(),
     );
