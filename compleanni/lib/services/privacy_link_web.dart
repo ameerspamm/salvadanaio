@@ -11,3 +11,12 @@ Future<void> apriInformativaPrivacy() async {
     // Niente da fare.
   }
 }
+
+/// Apre i termini di servizio in una nuova scheda del browser.
+Future<void> apriTerminiServizio() async {
+  try {
+    _apri('termini.html'.toJS, '_blank'.toJS);
+  } catch (_errore) {
+    // Niente da fare.
+  }
+}

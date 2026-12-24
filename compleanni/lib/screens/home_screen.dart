@@ -527,14 +527,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               if (web) ...<Widget>[
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () {
-                      privacy.apriInformativaPrivacy();
-                    },
-                    child: const Text('Informativa sulla privacy'),
-                  ),
+                Wrap(
+                  children: <Widget>[
+                    TextButton(
+                      onPressed: () {
+                        privacy.apriInformativaPrivacy();
+                      },
+                      child: const Text('Informativa sulla privacy'),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        privacy.apriTerminiServizio();
+                      },
+                      child: const Text('Termini di servizio'),
+                    ),
+                  ],
                 ),
               ],
             ],
@@ -671,11 +678,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   if (widget.calendarService.isWeb) ...<Widget>[
                     const SizedBox(height: 12),
                     Center(
-                      child: TextButton(
-                        onPressed: () {
-                          privacy.apriInformativaPrivacy();
-                        },
-                        child: const Text('Informativa sulla privacy'),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        children: <Widget>[
+                          TextButton(
+                            onPressed: () {
+                              privacy.apriInformativaPrivacy();
+                            },
+                            child: const Text('Informativa sulla privacy'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              privacy.apriTerminiServizio();
+                            },
+                            child: const Text('Termini di servizio'),
+                          ),
+                        ],
                       ),
                     ),
                   ],
