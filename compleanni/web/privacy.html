@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#E85D75">
+  <title>Informativa sulla privacy - Compleanni</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --sfondo: #FFF7F2;
+      --testo: #2B2024;
+      --tenue: #6B5A60;
+      --accento: #E85D75;
+      --scheda: #FFFFFF;
+      --bordo: #F0DCD4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--sfondo);
+      color: var(--testo);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      font-size: 16px;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--scheda);
+      border: 1px solid var(--bordo);
+      border-radius: 22px;
+      padding: 24px 20px;
+    }
+    .intestazione {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .intestazione img {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+    }
+    h1 {
+      font-size: 26px;
+      line-height: 1.2;
+      margin: 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 26px 0 8px;
+    }
+    p, li { color: var(--testo); }
+    .tenue, .aggiornato {
+      color: var(--tenue);
+      font-size: 14px;
+    }
+    ul { padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    a { color: var(--accento); font-weight: 600; }
+    .indietro {
+      display: inline-block;
+      margin-top: 28px;
+      padding: 12px 18px;
+      background: var(--accento);
+      color: #FFFFFF;
+      text-decoration: none;
+      border-radius: 14px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div class="intestazione">
+    <img src="icons/Icon-192.png" alt="Icona di Compleanni">
+    <h1>Informativa sulla privacy</h1>
+  </div>
+  <p class="aggiornato">Ultimo aggiornamento: 24 dicembre 2026</p>
+
+  <p>
+    <strong>Compleanni</strong> è un'app gratuita per salvare i compleanni e
+    creare eventi che si ripetono ogni anno nel calendario. Questa informativa
+    spiega quali dati tratta l'app, sia su Android e iPhone sia nella versione
+    web.
+  </p>
+
+  <h2>1. Titolare del trattamento</h2>
+  <p>
+    L'app Compleanni è un progetto open source pubblicato da
+    <strong>ameerspamm</strong> sul repository GitHub
+    <em>salvadanaio</em>. Per domande, richieste o per cancellare i dati apri
+    una richiesta su
+    <a href="https://github.com/ameerspamm/salvadanaio/issues"
+       target="_blank" rel="noopener">github.com/ameerspamm/salvadanaio/issues</a>.
+  </p>
+
+  <h2>2. Dati salvati solo sul dispositivo (Android e iPhone)</h2>
+  <ul>
+    <li>Nome, data, note e impostazioni dei promemoria restano nella memoria dell'app.</li>
+    <li>Con il tuo permesso, l'app crea e modifica eventi nel calendario del telefono.</li>
+    <li>Le notifiche sono locali e gestite dal sistema operativo.</li>
+    <li>Nessun dato viene inviato a server esterni.</li>
+  </ul>
+
+  <h2>3. Versione web</h2>
+  <p>
+    Nella versione web i compleanni restano nella memoria locale del browser
+    (<em>localStorage</em>). Non usiamo cookie di profilazione, pubblicità,
+    statistiche o strumenti di tracciamento.
+  </p>
+
+  <h3>Accesso facoltativo</h3>
+  <p>
+    Puoi usare l'app senza accedere. Se scegli di accedere, i compleanni
+    vengono salvati anche nel cloud per ritrovarli su altri dispositivi.
+  </p>
+  <ul>
+    <li>
+      <strong>Accesso con Google</strong>: Google ci comunica solo l'indirizzo
+      email e l'identificativo dell'account. Non accediamo a Gmail, Drive,
+      Contatti, Foto né ad altri dati Google.
+    </li>
+    <li>
+      <strong>Accesso con email e password</strong>: salviamo l'email. La
+      password non viene mai inviata né salvata: il browser calcola un'impronta
+      crittografica (PBKDF2-SHA256) e il server conserva solo il valore casuale
+      di sale e l'impronta.
+    </li>
+    <li>
+      <strong>Sessione</strong>: un token firmato resta nel browser per 180
+      giorni e viene rimosso quando premi <em>Esci</em>.
+    </li>
+  </ul>
+
+  <h3>Backup nel cloud</h3>
+  <p>
+    Se accedi, salviamo nel cloud (Cloudflare) nome, giorno, mese, anno
+    facoltativo, note e impostazioni del promemoria di ogni compleanno. Questi
+    dati servono solo a sincronizzare l'app tra i tuoi dispositivi e non
+    vengono condivisi né venduti.
+  </p>
+
+  <h3>Notifiche push web</h3>
+  <p>
+    Se attivi le notifiche web, il browser crea una sottoscrizione push e
+    inviamo al server (Cloudflare) nome, data e orario del compleanno per
+    mandarti l'avviso. Puoi disattivare le notifiche in qualsiasi momento.
+  </p>
+
+  <h3>Servizi utilizzati</h3>
+  <ul>
+    <li><strong>GitHub Pages</strong>: ospita il sito web.</li>
+    <li><strong>Cloudflare Workers e KV</strong>: server per account, backup e notifiche push.</li>
+    <li><strong>Google</strong>: solo se scegli l'accesso con Google.</li>
+  </ul>
+
+  <h2>4. Conservazione e cancellazione</h2>
+  <ul>
+    <li>I dati nel browser restano finché non li cancelli o svuoti i dati del sito.</li>
+    <li>I dati nel cloud restano finché usi l'account.</li>
+    <li>Con <em>Esci</em> rimuovi la sessione dal browser; i compleanni restano sul dispositivo.</li>
+    <li>
+      Per eliminare l'account e il backup nel cloud scrivi su
+      <a href="https://github.com/ameerspamm/salvadanaio/issues"
+         target="_blank" rel="noopener">GitHub Issues</a>: cancelliamo i dati entro 30 giorni.
+    </li>
+  </ul>
+
+  <h2>5. I tuoi diritti</h2>
+  <p>
+    Puoi chiedere accesso, rettifica, cancellazione, portabilità o
+    opposizione al trattamento dei dati (Regolamento UE 2016/679 - GDPR). Puoi
+    anche presentare reclamo al Garante per la protezione dei dati personali
+    (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener">garanteprivacy.it</a>).
+  </p>
+
+  <h2>6. Modifiche</h2>
+  <p>
+    Se cambiamo questa informativa, aggiorniamo la data in cima alla pagina.
+  </p>
+
+  <a class="indietro" href="./">Torna a Compleanni</a>
+</main>
+</body>
+</html>

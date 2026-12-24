@@ -5,6 +5,8 @@ import '../services/birthday_repository.dart';
 import '../services/calendar_service.dart';
 import '../services/cloud_service.dart';
 import '../services/notification_service.dart';
+import '../services/privacy_link_stub.dart'
+    if (dart.library.js_interop) '../services/privacy_link_web.dart' as privacy;
 import '../widgets/birthday_card.dart';
 import '../widgets/cloud_account_card.dart';
 import 'birthday_form_screen.dart';
@@ -523,6 +525,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : 'Le date restano sul telefono. L\'app chiede solo il '
                         'permesso di leggere e scrivere nel calendario.',
               ),
+              if (web) ...<Widget>[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () {
+                      privacy.apriInformativaPrivacy();
+                    },
+                    child: const Text('Informativa sulla privacy'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -652,6 +666,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     _StatoVuoto(
                       onAggiungi: () => _apriForm(),
                       web: widget.calendarService.isWeb,
+                    ),
+                  ],
+                  if (widget.calendarService.isWeb) ...<Widget>[
+                    const SizedBox(height: 12),
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          privacy.apriInformativaPrivacy();
+                        },
+                        child: const Text('Informativa sulla privacy'),
+                      ),
                     ),
                   ],
                 ],
