@@ -92,9 +92,9 @@ Future<Map<String, dynamic>> _chiama(
       metodo,
       Uri.parse(_workerUrl + percorso),
     );
-    richiesta.headers.set(HttpHeaders.originHeader, _origine);
+    richiesta.headers.set('Origin', _origine);
     if (intestazioni != null) {
-      intestazioni.forEach(richiesta.headers.set);
+      intestazioni.forEach((nome, valore) => richiesta.headers.set(nome, valore));
     }
     if (corpo != null) {
       richiesta.headers.contentType = ContentType.json;
