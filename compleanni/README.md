@@ -66,8 +66,9 @@ lib/
   services/birthday_repository.dart salvataggio locale
   services/calendar_service.dart    ponte verso Android Calendar / Apple Calendar / web
   services/notification_service.dart ponte per le notifiche locali annuali
-  services/cloud_service.dart       account e backup cloud (solo versione web)
-  services/cloud_auth_*.dart        ponte verso web/auth.js
+  services/cloud_service.dart       account e backup cloud (web, Android, iPhone)
+  services/cloud_auth_*.dart        accesso cloud (web/auth.js, nativo, stub)
+  services/pbkdf2.dart              PBKDF2-SHA256 per la password (Android/iPhone)
   services/ics_builder.dart         generazione del file .ics per la versione web
   services/ics_download_*.dart      download del file .ics nel browser
   screens/home_screen.dart          elenco e prossimo compleanno
@@ -92,15 +93,15 @@ L'APK viene compilato da GitHub Actions al push nella cartella `compleanni/`:
 In alternativa, per avere un link diretto alla Release:
 
 ```bash
-git tag compleanni-v1.0.0
-git push origin compleanni-v1.0.0
+git tag compleanni-v1.1.0
+git push origin compleanni-v1.1.0
 ```
 
-Il workflow allega `app-release.apk` alla Release **Compleanni compleanni-v1.0.0**,
+Il workflow allega `app-release.apk` alla Release **Compleanni compleanni-v1.1.0**,
 scaricabile dalla scheda **Releases** del repository.
 
-L'APK è firmato con la chiave di debug: va bene per installarlo e provarlo, ma
-non per pubblicarlo sul Play Store.
+L'APK è firmato con la chiave release salvata nei secret di GitHub; senza
+quella chiave usa la chiave di debug.
 
 In locale, con Flutter installato:
 
@@ -165,13 +166,16 @@ Secrets and variables → Actions**:
 La chiave pubblica VAPID è in `web/web_push.js` e in `wrangler.toml`. Senza
 i secret obbligatori il workflow salta il deploy con un avviso.
 
-### Accesso e backup nel cloud (web)
+### Accesso e backup nel cloud (web, Android e iPhone)
 
-Nella versione web, sotto il prossimo compleanno compare la scheda **Salva i
-compleanni nel cloud**. L'accesso è facoltativo: senza accesso l'app funziona
-come prima e i dati restano nel browser.
+Nel sito e nell'app Android/iPhone, sotto il prossimo compleanno compare la
+scheda **Salva i compleanni nel cloud**. L'accesso è facoltativo: senza
+accesso l'app funziona come prima e i dati restano sul dispositivo.
 
-- **Accedi con Google**: redirect OAuth gestito dal Worker Cloudflare.
+- **Accedi con Google**: redirect OAuth gestito dal Worker Cloudflare sul web;
+  sull'app Android/iPhone l'app usa `google_sign_in` e manda l'id_token al
+  Worker, che lo verifica con l'endpoint tokeninfo di Google
+  (`POST /accedi-google-nativo`).
 - **Accedi con email**: registrazione e accesso con email e password (almeno
   8 caratteri). La password non viene inviata al server: il browser calcola
   un hash PBKDF2-SHA256 e manda solo il risultato. La sessione è un token
@@ -200,6 +204,22 @@ come prima e i dati restano nel browser.
 
 Senza `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` il pulsante Google mostra
 un avviso e resta disponibile l'accesso con email e password.
+
+**Per l'accesso con Google nell'APK Android** serve un client OAuth di tipo
+**Android** nello stesso progetto Google Cloud:
+
+1. **Google Auth Platform → Client** (o **API e servizi → Credenziali**) →
+   **Crea client** → tipo **Android**;
+2. nome: `Compleanni Android`;
+3. **Nome del pacchetto**: `com.khalifa.compleanni`;
+4. **Impronta SHA-1**: `05:2C:56:21:0A:C6:E0:2E:F6:11:83:18:B0:F9:DB:2D:55:2C:16:92`
+   (chiave release di `.signing/compleanni-release.p12`);
+5. premi **Crea**. Il client Android non ha segreti da copiare: l'app usa il
+   client web come `serverClientId`.
+
+L'accesso con email e password nell'APK funziona senza configurazione Google.
+I compleanni si sincronizzano fra app e web usando lo stesso account
+(Google o email).
 
 Test del Worker in locale (Node 20):
 
