@@ -15,6 +15,12 @@ id = "e1a2c0d4e5544b78b91e814185b02354"
 VAPID_PUBLIC_KEY = "BE58C5wrzh0kPlt1rb99vTsdu9DH8HIC9_fISyre6JdWNOzO1K_fmhFBx3LYX6krYq6zkkD-YjzshNyh0Ymlin8"
 VAPID_SUBJECT = "mailto:ameerspamm@users.noreply.github.com"
 ORIGINE_CONSENTITA = "https://ameerspamm.github.io"
-# La chiave privata VAPID si imposta come secret:
-#   npx wrangler secret put VAPID_PRIVATE_KEY
-# (il workflow di GitHub la imposta da GitHub Secrets).
+# Pagina del sito a cui torna Google dopo l'accesso.
+URL_SITO = "https://ameerspamm.github.io/salvadanaio/"
+# Client ID OAuth di Google (pubblico). Vuoto = accesso con Google non attivo.
+GOOGLE_CLIENT_ID = ""
+# I segreti si impostano come secret del Worker (il workflow di GitHub li passa
+# da GitHub Secrets):
+#   VAPID_PRIVATE_KEY     chiave privata VAPID delle notifiche push
+#   SESSIONE_SEGRETO      chiave HMAC per firmare le sessioni di accesso
+#   GOOGLE_CLIENT_SECRET  segreto OAuth di Google (per l'accesso con Google)

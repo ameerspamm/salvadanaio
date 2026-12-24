@@ -29,7 +29,9 @@ Funziona con:
 - Modifica ed eliminazione del compleanno con rimozione dell'evento dal
   calendario.
 - I dati restano sul telefono (`shared_preferences`); il calendario viene
-  aggiornato solo quando si salva.
+  aggiornato solo quando si salva. Nella versione web si può accedere
+  (facoltativo) con Google o con email e password per salvare i compleanni
+  anche nel cloud.
 - Tema chiaro/scuro automatico e interfaccia in italiano.
 
 Il 29 febbraio viene gestito anche negli anni non bisestili: nel calendario
@@ -64,6 +66,8 @@ lib/
   services/birthday_repository.dart salvataggio locale
   services/calendar_service.dart    ponte verso Android Calendar / Apple Calendar / web
   services/notification_service.dart ponte per le notifiche locali annuali
+  services/cloud_service.dart       account e backup cloud (solo versione web)
+  services/cloud_auth_*.dart        ponte verso web/auth.js
   services/ics_builder.dart         generazione del file .ics per la versione web
   services/ics_download_*.dart      download del file .ics nel browser
   screens/home_screen.dart          elenco e prossimo compleanno
@@ -152,12 +156,50 @@ Secrets and variables → Actions**:
 
 | Secret | Valore |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | token API Cloudflare con permesso Workers |
+| `CLOUDFLARE_API_TOKEN` | token API Cloudflare con permesso Workers e KV |
 | `CLOUDFLARE_ACCOUNT_ID` | ID dell'account Cloudflare |
 | `VAPID_PRIVATE_KEY` | chiave privata VAPID (43 caratteri base64url) |
+| `SESSIONE_SEGRETO` | stringa casuale per firmare le sessioni di accesso |
+| `GOOGLE_CLIENT_SECRET` | segreto client OAuth di Google (facoltativo) |
 
 La chiave pubblica VAPID è in `web/web_push.js` e in `wrangler.toml`. Senza
-i secret il workflow salta il deploy con un avviso.
+i secret obbligatori il workflow salta il deploy con un avviso.
+
+### Accesso e backup nel cloud (web)
+
+Nella versione web, sotto il prossimo compleanno compare la scheda **Salva i
+compleanni nel cloud**. L'accesso è facoltativo: senza accesso l'app funziona
+come prima e i dati restano nel browser.
+
+- **Accedi con Google**: redirect OAuth gestito dal Worker Cloudflare.
+- **Accedi con email**: registrazione e accesso con email e password (almeno
+  8 caratteri). La password non viene inviata al server: il browser calcola
+  un hash PBKDF2-SHA256 e manda solo il risultato. La sessione è un token
+  firmato (HMAC-SHA256) salvato nel browser, valido 180 giorni.
+- Con l'accesso attivo i compleanni vengono copiati nel KV del Worker. Il
+  pulsante di sincronizzazione nella scheda **Cloud attivo** riporta sul
+  telefono le modifiche fatte da un altro dispositivo.
+- «Accedi con Apple» non è disponibile: sul web richiede l'abbonamento Apple
+  Developer (a pagamento).
+
+**Per attivare l'accesso con Google (gratis):**
+
+1. apri [Google Cloud Console](https://console.cloud.google.com/) e crea un
+   progetto (o usa uno esistente);
+2. in **API e servizi → Schermata di consenso OAuth** scegli **Esterno**,
+   inserisci il nome dell'app e una email di supporto; puoi lasciare l'app in
+   modalità **Test** e aggiungere la tua email tra gli utenti di prova;
+3. in **API e servizi → Credenziali** crea un **ID client OAuth** di tipo
+   **Applicazione web**;
+4. in **URI di reindirizzamento autorizzati** aggiungi
+   `https://ameerspamm.github.io/salvadanaio/`;
+5. copia **ID client** e **Segreto client**: metti l'ID client in
+   `compleanni/push_worker/wrangler.toml` (`GOOGLE_CLIENT_ID`) e il segreto
+   nel secret GitHub `GOOGLE_CLIENT_SECRET` (il workflow lo copia nel
+   Worker).
+
+Senza `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` il pulsante Google mostra
+un avviso e resta disponibile l'accesso con email e password.
 
 Test del Worker in locale (Node 20):
 

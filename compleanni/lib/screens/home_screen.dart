@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../models/compleanno.dart';
 import '../services/birthday_repository.dart';
 import '../services/calendar_service.dart';
+import '../services/cloud_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/birthday_card.dart';
+import '../widgets/cloud_account_card.dart';
 import 'birthday_form_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,12 +28,213 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Compleanno> _compleanni = <Compleanno>[];
   bool _caricamento = true;
+  final CloudService _cloud = CloudService();
+  CloudUtente? _utente;
+  bool _cloudOccupato = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _carica(mostraCaricamento: true);
+    _avvia();
+  }
+
+  Future<void> _avvia() async {
+    await _carica(mostraCaricamento: true);
+    await _inizializzaCloud();
+  }
+
+  Future<void> _inizializzaCloud() async {
+    if (!_cloud.supportato) {
+      return;
+    }
+    final stato = await _cloud.stato();
+    if (!mounted) {
+      return;
+    }
+    if (stato.connesso && stato.email != null) {
+      setState(
+        () => _utente = CloudUtente(
+          email: stato.email!,
+          fornitore: stato.fornitore ?? 'email',
+        ),
+      );
+      final errore = await _scaricaEUnisci();
+      if (!mounted) {
+        return;
+      }
+      if (stato.appenaAcceduto) {
+        _mostraMessaggio(
+          errore == null
+              ? 'Accesso eseguito. I compleanni sono salvati nel cloud.'
+              : _testoErroreCloud(errore),
+        );
+      }
+    }
+    if (stato.erroreAccesso != null) {
+      _mostraMessaggio(_testoErroreCloud(stato.erroreAccesso!));
+    }
+  }
+
+  Future<String?> _scaricaEUnisci() async {
+    final risultato = await _cloud.scarica();
+    if (!risultato.ok || risultato.compleanni == null) {
+      final errore = risultato.errore ?? 'errore';
+      if (errore == 'sessione' && mounted) {
+        setState(() => _utente = null);
+      }
+      return errore;
+    }
+    final locale = widget.repository.carica();
+    final uniti = CloudService.unisci(locale, risultato.compleanni!);
+    try {
+      await widget.repository.salva(uniti);
+    } catch (_) {
+      return 'salvataggio';
+    }
+    if (!mounted) {
+      return null;
+    }
+    setState(() => _compleanni = uniti);
+    await _sincronizzaNotifiche(uniti);
+    return _cloud.salva(uniti);
+  }
+
+  Future<void> _dopoAccesso() async {
+    final stato = await _cloud.stato();
+    if (!mounted) {
+      return;
+    }
+    if (stato.connesso && stato.email != null) {
+      setState(
+        () => _utente = CloudUtente(
+          email: stato.email!,
+          fornitore: stato.fornitore ?? 'email',
+        ),
+      );
+    }
+    final errore = await _scaricaEUnisci();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _cloudOccupato = false);
+    _mostraMessaggio(
+      errore == null
+          ? 'Accesso eseguito. I compleanni sono salvati nel cloud.'
+          : _testoErroreCloud(errore),
+    );
+  }
+
+  Future<void> _accediGoogle() async {
+    if (_cloudOccupato) {
+      return;
+    }
+    setState(() => _cloudOccupato = true);
+    final errore = await _cloud.accediConGoogle();
+    if (!mounted) {
+      return;
+    }
+    if (errore != null) {
+      setState(() => _cloudOccupato = false);
+      _mostraMessaggio(_testoErroreCloud(errore));
+      return;
+    }
+    await _dopoAccesso();
+  }
+
+  Future<void> _apriAccessoEmail() async {
+    if (_cloudOccupato) {
+      return;
+    }
+    final credenziali = await mostraDialogoCredenziali(context);
+    if (credenziali == null || !mounted) {
+      return;
+    }
+    setState(() => _cloudOccupato = true);
+    final errore = credenziali.registra
+        ? await _cloud.registra(credenziali.email, credenziali.password)
+        : await _cloud.accediConEmail(credenziali.email, credenziali.password);
+    if (!mounted) {
+      return;
+    }
+    if (errore != null) {
+      setState(() => _cloudOccupato = false);
+      _mostraMessaggio(_testoErroreCloud(errore));
+      return;
+    }
+    await _dopoAccesso();
+  }
+
+  Future<void> _esci() async {
+    if (_cloudOccupato) {
+      return;
+    }
+    setState(() => _cloudOccupato = true);
+    await _cloud.esci();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _utente = null;
+      _cloudOccupato = false;
+    });
+    _mostraMessaggio(
+      'Accesso terminato. I compleanni restano su questo telefono.',
+    );
+  }
+
+  Future<void> _sincronizzaCloudOra() async {
+    if (_cloudOccupato || _utente == null) {
+      return;
+    }
+    setState(() => _cloudOccupato = true);
+    final errore = await _scaricaEUnisci();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _cloudOccupato = false);
+    _mostraMessaggio(
+      errore == null
+          ? 'Compleanni sincronizzati con il cloud.'
+          : _testoErroreCloud(errore),
+    );
+  }
+
+  Future<String?> _salvaCloudLocale(List<Compleanno> lista) async {
+    if (_utente == null) {
+      return null;
+    }
+    final errore = await _cloud.salva(lista);
+    if (errore == 'sessione' && mounted) {
+      setState(() => _utente = null);
+    }
+    return errore;
+  }
+
+  String _testoErroreCloud(String codice) {
+    switch (codice) {
+      case 'google-non-configurato':
+        return 'Accesso con Google non ancora attivo. Usa email e password.';
+      case 'annullato':
+        return 'Accesso con Google annullato.';
+      case 'esiste':
+        return 'Questa email è già registrata. Prova ad accedere.';
+      case 'credenziali':
+        return 'Email o password non corretti.';
+      case 'email':
+        return 'Inserisci un indirizzo email valido.';
+      case 'password':
+        return 'La password deve avere almeno 8 caratteri.';
+      case 'sessione':
+        return 'Accesso scaduto. Accedi di nuovo per salvare nel cloud.';
+      case 'non-supportato':
+        return 'Il cloud è disponibile solo nella versione web.';
+      case 'rete':
+        return 'Il cloud non risponde. Controlla la connessione.';
+      default:
+        return 'Non è stato possibile completare l\'operazione nel cloud. '
+            'Riprova.';
+    }
   }
 
   @override
@@ -132,6 +335,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (widget.notificationService.isWeb) {
       esitoPush = await _sincronizzaNotifiche(lista);
     }
+    final erroreCloud = await _salvaCloudLocale(lista);
     if (!mounted) {
       return;
     }
@@ -145,6 +349,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _mostraMessaggio(
         'Compleanno salvato, ma la notifica non è stata inviata al server. '
         'Controlla la connessione e riprova.',
+      );
+    } else if (erroreCloud != null) {
+      _mostraMessaggio(
+        'Compleanno salvato, ma il cloud non è stato aggiornato. '
+        'Controlla la connessione.',
       );
     } else if (widget.calendarService.isWeb && risultato.nelCalendario) {
       _mostraMessaggio(
@@ -253,8 +462,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             'stato aggiornato. Controlla la connessione.';
       }
     }
+    final erroreCloud = await _salvaCloudLocale(lista);
     if (!mounted) {
       return;
+    }
+    if (erroreCloud != null) {
+      messaggio = 'Compleanno eliminato, ma il cloud non è stato aggiornato. '
+          'Controlla la connessione.';
     }
     _mostraMessaggio(messaggio);
   }
@@ -300,10 +514,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _RigaInfo(
                 icona: Icons.lock_outline,
                 testo: web
-                    ? 'Le date restano nel browser. Il file .ics si apre nel '
-                        'Calendario di iPhone. Se attivi le notifiche web, nome, '
-                        'data e orario vengono inviati a un piccolo server per '
-                        'mandarti l\'avviso.'
+                    ? 'Le date restano nel browser. Se accedi con Google o con '
+                        'email e password, vengono salvate anche nel cloud '
+                        '(Cloudflare) per ritrovarle su altri dispositivi. Il '
+                        'file .ics si apre nel Calendario di iPhone. Se attivi '
+                        'le notifiche web, nome, data e orario vengono inviati '
+                        'allo stesso server per mandarti l\'avviso.'
                     : 'Le date restano sul telefono. L\'app chiede solo il '
                         'permesso di leggere e scrivere nel calendario.',
               ),
@@ -360,6 +576,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ? () => _apriForm()
                         : () => _apriForm(prossimo),
                   ),
+                  if (_cloud.supportato) ...<Widget>[
+                    const SizedBox(height: 14),
+                    CloudAccountCard(
+                      utente: _utente,
+                      occupato: _cloudOccupato,
+                      onGoogle: _accediGoogle,
+                      onEmail: _apriAccessoEmail,
+                      onEsci: _esci,
+                      onSincronizza: _sincronizzaCloudOra,
+                    ),
+                  ],
                   if (ordinati.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 16),
                     Wrap(

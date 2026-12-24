@@ -50,12 +50,26 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VAPID_PRIVATA: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SESSIONE_SEGRETA: ${{ secrets.SESSIONE_SEGRETO }}
         run: |
-          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$VAPID_PRIVATA" ]; then
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$VAPID_PRIVATA" ] && [ -n "$SESSIONE_SEGRETA" ]; then
             echo "pronto=true" >> "$GITHUB_OUTPUT"
           else
             echo "pronto=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Deploy saltato: imposta CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e VAPID_PRIVATE_KEY nei secret di GitHub."
+            echo "::notice::Deploy saltato: imposta CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, VAPID_PRIVATE_KEY e SESSIONE_SEGRETO nei secret di GitHub."
+          fi
+
+      - name: Controlla il segreto Google
+        id: google
+        working-directory: .
+        env:
+          GOOGLE_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          if [ -n "$GOOGLE_SECRET" ]; then
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Accesso con Google non configurato: manca GOOGLE_CLIENT_SECRET nei secret di GitHub."
           fi
 
       - name: Pubblica il Worker
@@ -68,5 +82,24 @@ jobs:
           command: deploy
           secrets: |
             VAPID_PRIVATE_KEY
+            SESSIONE_SEGRETO
         env:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SESSIONE_SEGRETO: ${{ secrets.SESSIONE_SEGRETO }}
+
+      - name: Imposta il segreto Google sul Worker
+        if: steps.segreti.outputs.pronto == 'true' && steps.google.outputs.pronto == 'true'
+        working-directory: .
+        env:
+          CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = 'https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/compleanni-push/secrets' % os.environ['CLOUDFLARE_ACCOUNT']
+          body = json.dumps({'name': 'GOOGLE_CLIENT_SECRET', 'text': os.environ['GOOGLE_SECRET'], 'type': 'secret_text'}).encode()
+          req = urllib.request.Request(url, data=body, method='PUT', headers={'Authorization': 'Bearer ' + os.environ['CLOUDFLARE_TOKEN'], 'Content-Type': 'application/json'})
+          urllib.request.urlopen(req, timeout=30).read()
+          print('Segreto Google impostato sul Worker.')
+          PY
