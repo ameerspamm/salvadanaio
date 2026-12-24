@@ -19,6 +19,10 @@ ORIGINE_CONSENTITA = "https://ameerspamm.github.io"
 URL_SITO = "https://ameerspamm.github.io/salvadanaio/"
 # Client ID OAuth di Google (pubblico). Vuoto = accesso con Google non attivo.
 GOOGLE_CLIENT_ID = "47836846616-ad9r3t4g0o0imsutd98mat49ivefp3mj.apps.googleusercontent.com"
+# Client ID OAuth aggiuntivi accettati dall'app nativa (separati da virgola).
+GOOGLE_CLIENT_IDS_NATIVO = ""
+# Client ID OAuth di tipo iOS per l'app iPhone (facoltativo).
+GOOGLE_CLIENT_ID_IOS = ""
 # I segreti si impostano come secret del Worker (il workflow di GitHub li passa
 # da GitHub Secrets):
 #   VAPID_PRIVATE_KEY     chiave privata VAPID delle notifiche push

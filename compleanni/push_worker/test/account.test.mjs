@@ -320,3 +320,110 @@ test('risponde google-non-configurato se manca il client ID', async () => {
   assert.equal(config.status, 200);
   assert.equal((await config.json()).googleClientId, '');
 });
+
+
+test('accede con Google dall\'app nativa, verificando id_token con tokeninfo', async () => {
+  const env = ambiente({
+    GOOGLE_CLIENT_ID: 'client-id-prova.apps.googleusercontent.com',
+  });
+  const scadenza = String(Math.floor(Date.now() / 1000) + 3600);
+  const chiamate = [];
+  const fetchOriginale = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    chiamate.push(String(url));
+    return new Response(
+      JSON.stringify({
+        iss: 'https://accounts.google.com',
+        aud: 'client-id-prova.apps.googleusercontent.com',
+        exp: scadenza,
+        email: 'gino@gmail.com',
+        email_verified: 'true',
+        sub: 'sub-google-123',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const risposta = await worker.fetch(
+      json('/accedi-google-nativo', { idToken: 'id-token-di-prova' }),
+      env,
+    );
+    assert.equal(risposta.status, 200);
+    const dati = await risposta.json();
+    assert.equal(dati.ok, true);
+    assert.equal(dati.utente.email, 'gino@gmail.com');
+    assert.equal(dati.utente.fornitore, 'google');
+    assert.ok(dati.token);
+    assert.deepEqual(chiamate, [
+      'https://oauth2.googleapis.com/tokeninfo?id_token=id-token-di-prova',
+    ]);
+
+    // Stesso account Google del sito web: i dati sono condivisi.
+    const salva = await worker.fetch(
+      richiesta('/dati', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${dati.token}`,
+        },
+        body: JSON.stringify({
+          compleanni: [
+            { id: 'anna', nome: 'Anna', giorno: 20, mese: 12, anno: 1990 },
+          ],
+        }),
+      }),
+      env,
+    );
+    assert.equal(salva.status, 200);
+    const leggi = await worker.fetch(
+      richiesta('/dati', { headers: { Authorization: `Bearer ${dati.token}` } }),
+      env,
+    );
+    assert.equal(leggi.status, 200);
+    assert.equal((await leggi.json()).compleanni[0].nome, 'Anna');
+
+    // Token di un'altra applicazione: rifiutato.
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          iss: 'https://accounts.google.com',
+          aud: 'altro-client.apps.googleusercontent.com',
+          exp: scadenza,
+          email: 'gino@gmail.com',
+          email_verified: 'true',
+          sub: 'sub-google-123',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    const altrui = await worker.fetch(
+      json('/accedi-google-nativo', { idToken: 'id-token-altrui' }),
+      env,
+    );
+    assert.equal(altrui.status, 401);
+    assert.equal((await altrui.json()).errore, 'google');
+
+    // Google rifiuta il token.
+    globalThis.fetch = async () =>
+      new Response('{"error":"invalid_token"}', {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const nonValido = await worker.fetch(
+      json('/accedi-google-nativo', { idToken: 'token-brutto' }),
+      env,
+    );
+    assert.equal(nonValido.status, 401);
+    assert.equal((await nonValido.json()).errore, 'google');
+
+    // Richiesta senza id_token.
+    const senzaToken = await worker.fetch(
+      json('/accedi-google-nativo', {}),
+      env,
+    );
+    assert.equal(senzaToken.status, 400);
+    assert.equal((await senzaToken.json()).errore, 'richiesta');
+  } finally {
+    globalThis.fetch = fetchOriginale;
+  }
+});

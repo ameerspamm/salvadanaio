@@ -1,10 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 import '../models/compleanno.dart';
 import 'cloud_auth_stub.dart'
-    if (dart.library.js_interop) 'cloud_auth_web.dart' as auth;
+    if (dart.library.js_interop) 'cloud_auth_web.dart'
+    if (dart.library.io) 'cloud_auth_io.dart' as auth;
 
 /// Utente collegato al cloud.
 class CloudUtente {
@@ -42,10 +41,10 @@ class CloudScarica {
 
 /// Account e backup cloud dei compleanni (solo versione web).
 class CloudService {
-  bool get supportato => kIsWeb;
+  bool get supportato => auth.authSupportato();
 
   Future<CloudStato> stato() async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return const CloudStato();
     }
     final dati = await auth.authStato();
@@ -63,35 +62,35 @@ class CloudService {
   }
 
   Future<String?> accediConGoogle() async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return 'non-supportato';
     }
     return _errore(await auth.authAccediGoogle());
   }
 
   Future<String?> registra(String email, String password) async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return 'non-supportato';
     }
     return _errore(await auth.authRegistra(email, password));
   }
 
   Future<String?> accediConEmail(String email, String password) async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return 'non-supportato';
     }
     return _errore(await auth.authAccediEmail(email, password));
   }
 
   Future<String?> esci() async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return null;
     }
     return _errore(await auth.authEsci());
   }
 
   Future<CloudScarica> scarica() async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return const CloudScarica(ok: false, errore: 'non-supportato');
     }
     final risposta = await auth.authScarica();
@@ -120,7 +119,7 @@ class CloudService {
   }
 
   Future<String?> salva(List<Compleanno> compleanni) async {
-    if (!kIsWeb) {
+    if (!supportato) {
       return 'non-supportato';
     }
     final dati = jsonEncode(

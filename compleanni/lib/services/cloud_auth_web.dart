@@ -23,6 +23,9 @@ external JSPromise<JSString> _scarica();
 @JS('compleanniAuthSalva')
 external JSPromise<JSString> _salva(JSString compleanni);
 
+/// Il cloud è disponibile nella versione web.
+bool authSupportato() => true;
+
 Map<String, dynamic> _decodifica(JSString valore) {
   try {
     final decodificato = jsonDecode(valore.toDart);

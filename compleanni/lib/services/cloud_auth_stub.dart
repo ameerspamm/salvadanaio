@@ -1,4 +1,7 @@
-// Versione usata fuori dal web (Android, iOS, test): nessun account cloud.
+// Versione usata fuori dal web e da Android/iOS (per esempio nei test):
+// nessun account cloud.
+
+bool authSupportato() => false;
 
 Future<Map<String, dynamic>> authStato() async =>
     <String, dynamic>{'connesso': false};

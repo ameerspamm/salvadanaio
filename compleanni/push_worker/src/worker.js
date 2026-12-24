@@ -4,7 +4,7 @@
 // - POST /cancella rimuove una sottoscrizione
 // - GET  /salute   controllo che il Worker risponda
 // - GET  /config   dati pubblici per il sito (client ID Google)
-// - POST /sale, /registra, /accedi-email, /accedi-google  account
+// - POST /sale, /registra, /accedi-email, /accedi-google, /accedi-google-nativo  account
 // - GET/PUT /dati  backup cloud dei compleanni (solo con sessione)
 // - Cron ogni 5 minuti: invia le notifiche in scadenza.
 
@@ -372,6 +372,75 @@ async function gestisciAccediGoogle(request, env, origine) {
   return rispostaAccesso(env, utente, origine);
 }
 
+// Accesso con Google dall'app Android/iOS: l'app manda l'id_token ottenuto da
+// Google e il Worker lo verifica con l'endpoint tokeninfo di Google.
+async function gestisciAccediGoogleNativo(request, env, origine) {
+  const clientIdWeb = String(env.GOOGLE_CLIENT_ID || '').trim();
+  const aggiuntivi = String(env.GOOGLE_CLIENT_IDS_NATIVO || '')
+    .split(',')
+    .map((voce) => voce.trim())
+    .filter(Boolean);
+  const consentiti = clientIdWeb ? [clientIdWeb, ...aggiuntivi] : aggiuntivi;
+  if (consentiti.length === 0) {
+    return rispostaJson(
+      { ok: false, errore: 'google-non-configurato' },
+      503,
+      origine,
+    );
+  }
+  const corpo = await leggiCorpoJson(request);
+  if (!corpo) {
+    return rispostaJson({ ok: false, errore: 'json' }, 400, origine);
+  }
+  const idToken = typeof corpo.idToken === 'string' ? corpo.idToken.trim() : '';
+  if (!idToken || idToken.length > 4096) {
+    return rispostaJson({ ok: false, errore: 'richiesta' }, 400, origine);
+  }
+
+  let rispostaInfo;
+  try {
+    rispostaInfo = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    );
+  } catch (_errore) {
+    return rispostaJson({ ok: false, errore: 'google' }, 502, origine);
+  }
+  if (!rispostaInfo.ok) {
+    return rispostaJson({ ok: false, errore: 'google' }, 401, origine);
+  }
+  let datiInfo;
+  try {
+    datiInfo = await rispostaInfo.json();
+  } catch (_errore) {
+    datiInfo = null;
+  }
+  if (!datiInfo || typeof datiInfo !== 'object') {
+    return rispostaJson({ ok: false, errore: 'google' }, 401, origine);
+  }
+  const pubblico = String(datiInfo.aud ?? '');
+  if (!consentiti.includes(pubblico)) {
+    return rispostaJson({ ok: false, errore: 'google' }, 401, origine);
+  }
+  const claims = validaClaimsGoogle(datiInfo, pubblico, Date.now());
+  if (!claims) {
+    return rispostaJson({ ok: false, errore: 'google' }, 401, origine);
+  }
+
+  const uid = `g:${await sha256Hex(`google:${claims.sub}`)}`;
+  let utente = await leggiJson(env.COMPLEANNI_KV, `utente:${uid}`);
+  if (!utente) {
+    utente = {
+      uid,
+      email: claims.email,
+      fornitore: 'google',
+      googleSub: claims.sub,
+      creato: Date.now(),
+    };
+    await env.COMPLEANNI_KV.put(`utente:${uid}`, JSON.stringify(utente));
+  }
+  return rispostaAccesso(env, utente, origine);
+}
+
 export default {
   async fetch(request, env) {
     const origine = origineConsentita(request, env);
@@ -395,7 +464,11 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/config') {
       return rispostaJson(
-        { ok: true, googleClientId: env.GOOGLE_CLIENT_ID || '' },
+        {
+          ok: true,
+          googleClientId: env.GOOGLE_CLIENT_ID || '',
+          googleClientIdIos: env.GOOGLE_CLIENT_ID_IOS || '',
+        },
         200,
         origine || '*',
       );
@@ -479,6 +552,9 @@ export default {
       }
       if (url.pathname === '/accedi-google') {
         return gestisciAccediGoogle(request, env, origine);
+      }
+      if (url.pathname === '/accedi-google-nativo') {
+        return gestisciAccediGoogleNativo(request, env, origine);
       }
     }
 

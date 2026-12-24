@@ -25,7 +25,8 @@ android {
 
     defaultConfig {
         applicationId = "com.khalifa.compleanni"
-        minSdk = flutter.minSdkVersion
+        // google_sign_in richiede Android 7.0 o successivo.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

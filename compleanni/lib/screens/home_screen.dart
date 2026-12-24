@@ -523,7 +523,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         'le notifiche web, nome, data e orario vengono inviati '
                         'allo stesso server per mandarti l\'avviso.'
                     : 'Le date restano sul telefono. L\'app chiede solo il '
-                        'permesso di leggere e scrivere nel calendario.',
+                        'permesso di leggere e scrivere nel calendario. Se '
+                        'accedi con Google o con email e password, i compleanni '
+                        'vengono salvati anche nel cloud per ritrovarli su '
+                        'altri dispositivi.',
               ),
               if (web) ...<Widget>[
                 const SizedBox(height: 8),

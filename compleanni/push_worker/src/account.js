@@ -176,7 +176,8 @@ export function validaClaimsGoogle(payload, clientId, adessoMs = Date.now()) {
   ) {
     return null;
   }
-  if (!Number.isFinite(payload.exp) || payload.exp * 1000 <= adessoMs) {
+  const scadenza = Number(payload.exp);
+  if (!Number.isFinite(scadenza) || scadenza * 1000 <= adessoMs) {
     return null;
   }
   const verificata =
