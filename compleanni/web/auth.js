@@ -405,11 +405,20 @@
   // Legge subito l'eventuale ritorno da Google, prima che parta Flutter.
   gestisciRitornoGoogle();
 
-  window.compleanniAuthStato = stato;
-  window.compleanniAuthAccediGoogle = accediGoogle;
-  window.compleanniAuthRegistra = registra;
-  window.compleanniAuthAccediEmail = accediEmail;
-  window.compleanniAuthEsci = esci;
-  window.compleanniAuthScarica = scarica;
-  window.compleanniAuthSalva = salva;
+  // Flutter (cloud_auth_web.dart) legge stringhe JSON, non oggetti.
+  function comeJson(funzione) {
+    return function () {
+      return Promise.resolve(funzione.apply(null, arguments)).then((valore) =>
+        JSON.stringify(valore === undefined ? null : valore),
+      );
+    };
+  }
+
+  window.compleanniAuthStato = comeJson(stato);
+  window.compleanniAuthAccediGoogle = comeJson(accediGoogle);
+  window.compleanniAuthRegistra = comeJson(registra);
+  window.compleanniAuthAccediEmail = comeJson(accediEmail);
+  window.compleanniAuthEsci = comeJson(esci);
+  window.compleanniAuthScarica = comeJson(scarica);
+  window.compleanniAuthSalva = comeJson(salva);
 })();
