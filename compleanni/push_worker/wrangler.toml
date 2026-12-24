@@ -1,0 +1,20 @@
+name = "compleanni-push"
+main = "src/worker.js"
+compatibility_date = "2026-08-04"
+
+# Cron ogni 5 minuti: controlla quali notifiche sono in scadenza.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Namespace KV "compleanni-push" dell'account Cloudflare.
+[[kv_namespaces]]
+binding = "COMPLEANNI_KV"
+id = "e1a2c0d4e5544b78b91e814185b02354"
+
+[vars]
+VAPID_PUBLIC_KEY = "BE58C5wrzh0kPlt1rb99vTsdu9DH8HIC9_fISyre6JdWNOzO1K_fmhFBx3LYX6krYq6zkkD-YjzshNyh0Ymlin8"
+VAPID_SUBJECT = "mailto:ameerspamm@users.noreply.github.com"
+ORIGINE_CONSENTITA = "https://ameerspamm.github.io"
+# La chiave privata VAPID si imposta come secret:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+# (il workflow di GitHub la imposta da GitHub Secrets).

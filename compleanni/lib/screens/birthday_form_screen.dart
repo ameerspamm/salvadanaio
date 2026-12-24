@@ -79,6 +79,11 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       }
     }
 
+    if (esistente == null && widget.notificationService.isWeb) {
+      // Sul web le notifiche si attivano con un tocco esplicito.
+      _notificaApp = false;
+    }
+
     if (_calendario && !widget.calendarService.isWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -136,9 +141,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
     });
   }
 
-  bool get _mostraPromemoria => widget.notificationService.isWeb
-      ? _calendario
-      : (_calendario || _notificaApp);
+  bool get _mostraPromemoria => _calendario || _notificaApp;
 
   String get _testoOrario {
     final ora = _oraNotifica.toString().padLeft(2, '0');
@@ -163,6 +166,24 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
     });
   }
 
+  String _messaggioNotificaWeb(String esito) {
+    switch (esito) {
+      case 'non-installata':
+        return 'Per ricevere le notifiche, aggiungi Compleanni alla schermata '
+            'Home. In Safari tocca Condividi, poi «Aggiungi alla schermata '
+            'Home». Apri Compleanni dall\'icona e riprova.';
+      case 'negato':
+        return 'Le notifiche sono bloccate. Su iPhone apri Impostazioni → '
+            'Compleanni → Notifiche e scegli «Consenti».';
+      case 'non-supportato':
+        return 'Questo browser non supporta le notifiche. Usa un iPhone con '
+            'iOS 16.4 o successivo, con l\'app aggiunta alla schermata Home.';
+      default:
+        return 'Non è stato possibile attivare le notifiche. Controlla la '
+            'connessione e riprova.';
+    }
+  }
+
   Future<void> _cambiaNotificaApp(bool valore) async {
     if (!valore) {
       setState(() => _notificaApp = false);
@@ -170,6 +191,18 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
     }
 
     setState(() => _notificaApp = true);
+    if (widget.notificationService.isWeb) {
+      final esito = await widget.notificationService.attivaNotificheWeb();
+      if (!mounted) {
+        return;
+      }
+      if (esito != 'ok') {
+        setState(() => _notificaApp = false);
+        await _mostraErroreNotifica(_messaggioNotificaWeb(esito));
+      }
+      return;
+    }
+
     var permesso = await widget.notificationService.haPermesso();
     if (!permesso) {
       permesso = await widget.notificationService.richiediPermesso();
@@ -299,6 +332,17 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
     });
 
     final notificheWeb = widget.notificationService.isWeb;
+    if (notificheWeb && _notificaApp && _promemoria >= 0) {
+      final esito = await widget.notificationService.attivaNotificheWeb();
+      if (!mounted) {
+        return;
+      }
+      if (esito != 'ok') {
+        setState(() => _salvataggio = false);
+        await _mostraErroreNotifica(_messaggioNotificaWeb(esito));
+        return;
+      }
+    }
     if (!notificheWeb && _notificaApp && _promemoria >= 0) {
       var permesso = await widget.notificationService.haPermesso();
       if (!permesso) {
@@ -326,7 +370,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
       anno: _annoSconosciuto ? null : _anno,
       note: _noteController.text.trim(),
       promemoriaMinuti: _promemoria,
-      notificaApp: notificheWeb ? false : _notificaApp,
+      notificaApp: _notificaApp,
       oraNotifica: _oraNotifica,
       minutoNotifica: _minutoNotifica,
       calendarId: widget.esistente?.calendarId,
@@ -746,36 +790,37 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
                   ],
                 ),
               ),
-            if (!widget.notificationService.isWeb) ...<Widget>[
-              const SizedBox(height: 14),
-              SwitchListTile.adaptive(
-                value: _notificaApp,
-                onChanged: _salvataggio ? null : _cambiaNotificaApp,
-                contentPadding: EdgeInsets.zero,
-                secondary: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: schema.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    Icons.notifications_active_outlined,
-                    color: schema.onTertiaryContainer,
-                    size: 21,
-                  ),
+            const SizedBox(height: 14),
+            SwitchListTile.adaptive(
+              value: _notificaApp,
+              onChanged: _salvataggio ? null : _cambiaNotificaApp,
+              contentPadding: EdgeInsets.zero,
+              secondary: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: schema.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                title: const Text(
-                  'Notifica dall\'app',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text(
-                  'Ricevi un avviso dall\'app all\'orario che scegli, anche '
-                  'senza calendario.',
-                  style: TextStyle(fontSize: 12.2),
+                child: Icon(
+                  Icons.notifications_active_outlined,
+                  color: schema.onTertiaryContainer,
+                  size: 21,
                 ),
               ),
-            ],
+              title: const Text(
+                'Notifica dall\'app',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                widget.notificationService.isWeb
+                    ? 'Ricevi un avviso sul telefono all\'orario che scegli. '
+                        'Serve l\'app aggiunta alla schermata Home.'
+                    : 'Ricevi un avviso dall\'app all\'orario che scegli, anche '
+                        'senza calendario.',
+                style: const TextStyle(fontSize: 12.2),
+              ),
+            ),
             if (_mostraPromemoria) ...<Widget>[
               const SizedBox(height: 10),
               _costruisciSezionePromemoria(context),
@@ -971,7 +1016,7 @@ class _BirthdayFormScreenState extends State<BirthdayFormScreen> {
             }
           },
         ),
-        if (!widget.notificationService.isWeb) ...<Widget>[
+        if (!widget.notificationService.isWeb || _notificaApp) ...<Widget>[
           const SizedBox(height: 12),
           Material(
             color: schema.surface,

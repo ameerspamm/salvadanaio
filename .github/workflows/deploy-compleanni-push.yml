@@ -1,0 +1,72 @@
+name: Pubblica Worker Notifiche
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "compleanni/push_worker/**"
+      - ".github/workflows/deploy-compleanni-push.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: compleanni/push_worker
+
+jobs:
+  test:
+    name: Prova il Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+
+      - name: Installa Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Esegui i test
+        run: node --test test/
+
+  deploy:
+    name: Pubblica su Cloudflare
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout del repository
+        uses: actions/checkout@v4
+
+      - name: Controlla i segreti Cloudflare
+        id: segreti
+        working-directory: .
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VAPID_PRIVATA: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ] && [ -n "$VAPID_PRIVATA" ]; then
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deploy saltato: imposta CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e VAPID_PRIVATE_KEY nei secret di GitHub."
+          fi
+
+      - name: Pubblica il Worker
+        if: steps.segreti.outputs.pronto == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: compleanni/push_worker
+          command: deploy
+          secrets: |
+            VAPID_PRIVATE_KEY
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

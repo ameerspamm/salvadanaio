@@ -61,17 +61,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _sincronizzaNotifiche(compleanni);
   }
 
-  /// Riprogramma le notifiche annuali dell'app per tutti i compleanni.
+  /// Riprogramma le notifiche annuali per tutti i compleanni.
   ///
-  /// Serve a ritrovarle dopo un riavvio del telefono o un aggiornamento
-  /// dell'app, e a togliere quelle dei compleanni disattivati.
-  Future<void> _sincronizzaNotifiche(List<Compleanno> compleanni) async {
+  /// Su Android e iOS serve a ritrovarle dopo un riavvio del telefono o un
+  /// aggiornamento dell'app, e a togliere quelle dei compleanni disattivati.
+  /// Sul web copia sottoscrizione ed elenco sul Worker delle notifiche push.
+  Future<String> _sincronizzaNotifiche(List<Compleanno> compleanni) async {
     if (widget.notificationService.isWeb) {
-      return;
+      return widget.notificationService.sincronizzaNotificheWeb(compleanni);
     }
     for (final compleanno in compleanni) {
       await widget.notificationService.programma(compleanno);
     }
+    return 'ok';
   }
 
   List<Compleanno> get _ordinati {
@@ -125,7 +127,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     setState(() => _compleanni = lista);
-    if (widget.calendarService.isWeb && risultato.nelCalendario) {
+
+    var esitoPush = 'ok';
+    if (widget.notificationService.isWeb) {
+      esitoPush = await _sincronizzaNotifiche(lista);
+    }
+    if (!mounted) {
+      return;
+    }
+    final avvisoPush = widget.notificationService.isWeb &&
+        lista.any(
+          (c) => c.notificaApp && c.promemoriaMinuti >= 0 && c.id == risultato.id,
+        ) &&
+        esitoPush != 'ok';
+
+    if (avvisoPush) {
+      _mostraMessaggio(
+        'Compleanno salvato, ma la notifica non è stata inviata al server. '
+        'Controlla la connessione e riprova.',
+      );
+    } else if (widget.calendarService.isWeb && risultato.nelCalendario) {
       _mostraMessaggio(
         'Compleanno salvato. Apri il file .ics scaricato per aggiungerlo '
         'al Calendario.',
@@ -224,7 +245,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     setState(() => _compleanni = lista);
-    _mostraMessaggio('Compleanno eliminato.');
+    var messaggio = 'Compleanno eliminato.';
+    if (widget.notificationService.isWeb) {
+      final esito = await _sincronizzaNotifiche(lista);
+      if (esito == 'errore') {
+        messaggio = 'Compleanno eliminato, ma il server delle notifiche non è '
+            'stato aggiornato. Controlla la connessione.';
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    _mostraMessaggio(messaggio);
   }
 
   void _mostraMessaggio(String messaggio) {
@@ -268,8 +300,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _RigaInfo(
                 icona: Icons.lock_outline,
                 testo: web
-                    ? 'Le date restano nel browser. Il file .ics si apre '
-                        'nel Calendario di iPhone.'
+                    ? 'Le date restano nel browser. Il file .ics si apre nel '
+                        'Calendario di iPhone. Se attivi le notifiche web, nome, '
+                        'data e orario vengono inviati a un piccolo server per '
+                        'mandarti l\'avviso.'
                     : 'Le date restano sul telefono. L\'app chiede solo il '
                         'permesso di leggere e scrivere nel calendario.',
               ),

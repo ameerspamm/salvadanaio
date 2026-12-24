@@ -131,6 +131,41 @@ Da iPhone:
 
 Per averla come icona sulla schermata Home: **Condividi → Aggiungi a Home**.
 
+### Notifiche sul web (iPhone)
+
+Su iPhone le notifiche push funzionano solo con iOS 16.4 o successivo, se
+l'app è aggiunta alla schermata Home e aperta dall'icona. Su Android e
+desktop funzionano nel browser.
+
+1. aggiungi l'app alla schermata Home e aprila dall'icona;
+2. modifica o crea un compleanno e attiva **Notifica dall'app**;
+3. scegli l'orario e premi **Salva compleanno**;
+4. consenti le notifiche quando il browser lo chiede.
+
+Le notifiche sono inviate dal Worker Cloudflare in `push_worker/`
+(indirizzo `https://compleanni-push.ameerspamm.workers.dev`). Il Worker gira ogni
+5 minuti, legge le sottoscrizioni e i compleanni dal KV
+`compleanni-push` e manda la push nel giorno e all'ora scelti.
+
+**Una tantum per pubblicare il Worker:** imposta in GitHub **Settings →
+Secrets and variables → Actions**:
+
+| Secret | Valore |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | token API Cloudflare con permesso Workers |
+| `CLOUDFLARE_ACCOUNT_ID` | ID dell'account Cloudflare |
+| `VAPID_PRIVATE_KEY` | chiave privata VAPID (43 caratteri base64url) |
+
+La chiave pubblica VAPID è in `web/web_push.js` e in `wrangler.toml`. Senza
+i secret il workflow salta il deploy con un avviso.
+
+Test del Worker in locale (Node 20):
+
+```bash
+cd compleanni/push_worker
+node --test test/
+```
+
 La compilazione locale della versione web è possibile con Flutter installato:
 
 ```bash
